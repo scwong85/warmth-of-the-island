@@ -38,6 +38,8 @@ try {
   throw err;
 }
 
+document.getElementById("app")!.style.backgroundImage = `url(${import.meta.env.BASE_URL}assets/bg_winter.jpg)`;
+
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 const overlay = $("overlay");
 const bubbleEl = $("bubble");

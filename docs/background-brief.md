@@ -40,3 +40,5 @@ Suggested centre colour: around #d7e3ec to #c4d5e0, fading towards deeper blue-g
 ## Where to put it
 
 Upload the file in the chat or commit it as `public/assets/bg_winter.png`. I will then wire it up, add the WebP, and check it on desktop and landscape phone screenshots for contrast with every tile type.
+
+Status: delivered as public/assets/bg_winter.jpg (1376x768), set as the #app background in src/main.ts.
