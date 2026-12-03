@@ -1,12 +1,12 @@
 # Warmth of the Islands
 
-Cozy Nordic hex puzzle game in the browser. Design: docs/design.md. Status: docs/m0-report.md, docs/m1-report.md, docs/m2-report.md. Playtest: docs/playtest.md. Art: docs/m4-art.md. Backdrop brief: docs/background-brief.md.
+Cozy Nordic hex puzzle game in the browser. Design: docs/design.md. Status: docs/m0-report.md, docs/m1-report.md, docs/m2-report.md. Playtest: docs/playtest.md. UX/tutorial: docs/m3-ux.md. Art: docs/m4-art.md. Backdrop brief: docs/background-brief.md.
 Work one milestone at a time; stop and ask for approval at the end of each.
 
 ## Commands
 - Tests: `npm test` (Vitest). Typecheck: `npm run typecheck`.
 - Run the game: `npm run dev` (Vite). Static build: `npm run build`.
-- Browser check: `npm run screenshot` builds the site, serves `dist/` under the same sub-path as GitHub Pages, and plays level 1 headless with Playwright (desktop keyboard + mouse, and landscape phones by tapping only), asserts the UI, and writes previews/m2-*.png. The page exposes a `window.__game` test hook only with `?test` in the URL.
+- Browser check: `npm run screenshot` builds the site, serves `dist/` under the same sub-path as GitHub Pages, and plays level 1 headless with Playwright (desktop keyboard + mouse, and landscape phones by tapping only), asserts the UI, and writes previews/m3-*.png. The page exposes a `window.__game` test hook only with `?test` in the URL.
 - Deploy: .github/workflows/pages.yml builds and publishes to GitHub Pages on every push to `main`. Required repo settings (the sandbox cannot change them): Settings > Pages > Source = GitHub Actions (NOT "Deploy from a branch", which serves the unbuilt source and gives a page whose buttons do nothing), and Settings > Environments > github-pages > Deployment branches must allow `main`. Failed deploy? Read the job annotations: `gh api repos/<owner>/<repo>/check-runs/<job id>/annotations`, then re-run with `gh api -X POST repos/<owner>/<repo>/actions/runs/<run id>/rerun-failed-jobs`.
 - Solve a level: `npm run solve -- levels/level1.json` (prints the shortest solution).
 - Regenerate all models: `/opt/bpy/bin/python art/build_all.py` (writes public/assets/*.glb). Review sheet: `/opt/bpy/bin/python art/lineup.py` (writes previews/art_set.png).
@@ -23,7 +23,8 @@ Work one milestone at a time; stop and ask for approval at the end of each.
 
 ## UI rules
 - Landscape on phones; portrait shows a rotate prompt. Touch targets are at least 44px. Keep the board clear of the HUD panels (`fitBoard` in src/main.ts); the browser check fails if a tile is covered.
-- Touch has a Walk/Warmth mode button; desktop keeps right-click and Shift+key.
+- Touch has a Walk/Warmth segmented control; desktop keeps right-click and Shift+key.
+- Every refusal must say why (`explainRefusal` + `src/ui/messages.ts`); never show a bare "can't do that". Tutorial steps live in `src/ui/tutorial.ts` and are tested.
 
 ## Art conventions
 - Every model comes from a script in art/. Never commit hand-edited GLBs.

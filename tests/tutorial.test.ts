@@ -1,0 +1,114 @@
+import { describe, expect, it } from "vitest";
+import level1Def from "../levels/level1.json";
+import { loadLevel, solve, type LevelDef } from "../src/rules/index.ts";
+import { REFUSAL_TEXT } from "../src/ui/messages.ts";
+import { hintFor, previewActions } from "../src/ui/preview.ts";
+import { Session } from "../src/ui/session.ts";
+import { LEVEL1_TUTORIAL, Tutorial, tutorialFor } from "../src/ui/tutorial.ts";
+
+const level = loadLevel(level1Def as LevelDef);
+
+describe("tutorial script", () => {
+  it("can be played to the end with the prescribed actions, and the level stays winnable at every step", () => {
+    const session = new Session(level);
+    const t = new Tutorial(LEVEL1_TUTORIAL);
+    let guard = 0;
+    while (!t.done && guard++ < 50) {
+      const w = t.step.wait;
+      if (w.kind === "ack") expect(t.onNext()).toBe(true);
+      else if (w.kind === "mode") expect(t.onMode(w.mode)).toBe(true);
+      else {
+        const ok = w.type === "move" ? session.move(w.dir) : session.transfer(w.dir);
+        expect(ok, `step "${t.step.title}" action must be legal`).toBe(true);
+        expect(t.onAction(w.type, w.dir)).toBe(true);
+        const r = solve(level, 2_000_000, session.state);
+        expect(r.solution, `level must stay winnable after "${LEVEL1_TUTORIAL[t.index - 1]!.title}"`).not.toBeNull();
+      }
+    }
+    expect(t.done).toBe(true);
+    expect(session.moves).toBe(3);
+  });
+
+  it("takes a transfer as take when the stone is empty and as give when it is full", () => {
+    const actions = LEVEL1_TUTORIAL.flatMap((s) => (s.wait.kind === "action" ? [s.wait.type] : []));
+    expect(actions).toEqual(["move", "take", "give"]);
+  });
+
+  it("only accepts the prescribed action, mode and acknowledgement", () => {
+    const t = new Tutorial(LEVEL1_TUTORIAL);
+    expect(t.onAction("move", 0)).toBe(false); // step 0 waits for Next
+    expect(t.onMode("warmth")).toBe(false);
+    while (t.step.wait.kind === "ack") t.onNext();
+    expect(t.onAction("move", 3)).toBe(false); // wrong direction
+    expect(t.onAction("take", 0)).toBe(false); // wrong type
+    expect(t.onAction("move", 0)).toBe(true);
+    expect(t.onNext()).toBe(false); // now waits for the Warmth button
+    expect(t.onMode("walk")).toBe(false);
+    expect(t.onMode("warmth")).toBe(true);
+  });
+
+  it("has short text that fits the side card, and a tutorial only for known levels", () => {
+    for (const s of LEVEL1_TUTORIAL) {
+      expect(s.title.length).toBeLessThanOrEqual(24);
+      expect(s.text.length).toBeLessThanOrEqual(190);
+    }
+    expect(tutorialFor("level1")).toBe(LEVEL1_TUTORIAL);
+    expect(tutorialFor("nope")).toBeNull();
+  });
+});
+
+describe("refusal text", () => {
+  it("has a sentence for every refusal, each ending in a full stop", () => {
+    for (const text of Object.values(REFUSAL_TEXT)) {
+      expect(text.length).toBeGreaterThan(20);
+      expect(text.endsWith(".")).toBe(true);
+    }
+  });
+});
+
+describe("previewActions", () => {
+  const start = level.initial;
+
+  it("labels walking, pushing and blocked neighbours in Walk mode", () => {
+    const p = previewActions(level, start, "walk");
+    const by = (dir: number) => p.find((x) => x.dir === dir)!;
+    expect(by(0).kind).toBe("walk"); // thin ice east
+    expect(by(2).kind).toBe("blocked"); // stove, nothing behind it
+    expect(by(2).reason).toBe("push_edge");
+    expect(by(3).kind).toBe("walk"); // land west
+  });
+
+  it("shows take with its result in Warmth mode, and skips land", () => {
+    const p = previewActions(level, start, "warmth");
+    expect(p.every((x) => x.kind === "take")).toBe(true);
+    expect(p.find((x) => x.dir === 1)!.effect).toBe("thick ice"); // strait tile (1,0)
+    expect(p.find((x) => x.dir === 0)!.effect).toBe("thick ice");
+    expect(p.some((x) => x.dir === 3)).toBe(false); // land
+  });
+
+  it("shows give with a full stone, and what the tile becomes", () => {
+    const s = new Session(level);
+    s.transfer(1);
+    const p = previewActions(level, s.state, "warmth");
+    expect(p.find((x) => x.dir === 0)!.kind).toBe("give");
+    expect(p.find((x) => x.dir === 0)!.effect).toBe("open water");
+    // giving back to the tile just frozen is allowed: it warms from thick to thin ice
+    expect(p.find((x) => x.dir === 1)!.kind).toBe("give");
+    expect(p.find((x) => x.dir === 1)!.effect).toBe("thin ice");
+  });
+
+  it("hints at Warmth at the start, and at pushing once the stove can move", () => {
+    expect(hintFor(level, level.initial, "walk")).toMatch(/Warmth/);
+    const s = new Session(level);
+    s.transfer(1); // freeze (1,0)
+    s.move(3); // walk west, stone still full
+    expect(hintFor(level, s.state, "warmth")).toMatch(/full/);
+    const t = new Session(level);
+    t.transfer(1);
+    t.transfer(0); // park the warmth in a bay
+    t.move(3);
+    t.move(2); // west of the stove, thick ice behind it
+    expect(previewActions(level, t.state, "walk").find((x) => x.dir === 0)!.kind).toBe("push");
+    expect(hintFor(level, t.state, "walk")).toMatch(/push/);
+  });
+});

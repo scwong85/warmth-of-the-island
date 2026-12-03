@@ -11,6 +11,8 @@
         --paper: #f6f1e7;
         --line: #b9ad95;
         --warm: #e8a23a;
+        --cold: #4a9fd6;
+        --bad: #b23a2a;
         --safe-l: env(safe-area-inset-left, 0px);
         --safe-r: env(safe-area-inset-right, 0px);
         --safe-t: env(safe-area-inset-top, 0px);
@@ -20,7 +22,7 @@
       html, body { margin: 0; height: 100%; overflow: hidden; overscroll-behavior: none; font-family: system-ui, sans-serif; color: var(--ink); background: #dfe8ee; }
       #app { position: fixed; inset: 0; background: #dfe8ee; /* backdrop image goes here, see docs/background-brief.md */ }
       canvas { width: 100%; height: 100%; display: block; touch-action: none; user-select: none; -webkit-user-select: none; }
-      .panel { position: absolute; background: rgba(246, 241, 231, 0.94); border-radius: 10px; padding: 10px 14px; box-shadow: 0 2px 8px rgba(0,0,0,.15); }
+      .panel { background: rgba(246, 241, 231, 0.95); border-radius: 10px; padding: 10px 14px; box-shadow: 0 2px 8px rgba(0,0,0,.15); }
       button { font: inherit; min-height: 44px; padding: 6px 12px; border: 1px solid var(--line); border-radius: 8px; background: #fff; color: var(--ink); cursor: pointer; touch-action: manipulation; }
       button:hover { background: #fff7e8; }
       button:disabled { opacity: .45; cursor: default; }
@@ -28,22 +30,61 @@
 
       #loading { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; font-size: 18px; z-index: 5; pointer-events: none; text-align: center; padding: 24px; }
       #loading.error { background: rgba(246, 241, 231, 0.96); color: #8a2b14; pointer-events: auto; font-size: 15px; z-index: 50; }
-      #top { top: calc(10px + var(--safe-t)); left: calc(10px + var(--safe-l)); width: 190px; }
-      #top h1 { margin: 0 0 2px; font-size: 16px; }
+
+      /* left column: info panel and the coach card (tutorial, hint, or the reason for a refusal) */
+      #left { position: absolute; top: calc(10px + var(--safe-t)); left: calc(10px + var(--safe-l)); width: 226px; max-height: calc(100dvh - 20px - var(--safe-t)); display: flex; flex-direction: column; gap: 8px; }
+      #top h1 { margin: 0 0 2px; font-size: 15px; }
       #top .sub { font-size: 13px; opacity: .85; }
-      #stone { margin-top: 6px; font-size: 13px; }
-      #stone b { display: inline-block; width: 12px; height: 12px; border-radius: 50%; background: #ccc; vertical-align: -1px; margin-right: 4px; }
-      #stone.full b { background: #ffb347; }
+      #stone { margin-top: 6px; font-size: 13px; display: flex; align-items: center; gap: 6px; }
+      #stone b { flex: none; width: 12px; height: 12px; border-radius: 50%; background: #ccc; }
+      #stone.full b { background: #ffa83a; box-shadow: 0 0 6px #ffa83a; }
 
-      #controls { position: absolute; right: calc(10px + var(--safe-r)); top: 50%; transform: translateY(-50%); width: 124px; display: flex; flex-direction: column; gap: 8px; }
-      #mode { min-height: 64px; line-height: 1.2; font-weight: 600; background: #fff; border: 2px solid var(--ink); }
-      #mode small { display: block; font-weight: 400; font-size: 11px; opacity: .75; }
-      #mode.warmth { background: var(--warm); border-color: #8a5a10; }
+      #coach { overflow: auto; font-size: 13px; line-height: 1.4; border-left: 5px solid var(--cold); }
+      #coach.bad { border-left-color: var(--bad); animation: nudge .35s; }
+      #coach .step { font-size: 11px; text-transform: uppercase; letter-spacing: .05em; opacity: .65; margin-bottom: 2px; }
+      #coach h2 { margin: 0 0 4px; font-size: 16px; }
+      #coach p { margin: 0; }
+      #coach.bad h2, #coach.bad p { color: var(--bad); }
+      #coach .row { display: flex; gap: 6px; margin-top: 8px; }
+      #coach .row button { flex: 1; min-height: 44px; padding: 4px 8px; }
+      #coach-next { background: var(--ink); color: #fff; border-color: var(--ink); font-weight: 600; }
+      #coach-skip { font-size: 12px; }
+      @keyframes nudge { 0%, 100% { transform: translateX(0); } 25% { transform: translateX(-5px); } 75% { transform: translateX(5px); } }
 
-      #status { position: absolute; top: calc(12px + var(--safe-t)); left: 50%; transform: translateX(-50%); padding: 6px 14px; border-radius: 16px; background: var(--ink); color: #fff; font-size: 14px; opacity: 0; transition: opacity .25s; pointer-events: none; white-space: nowrap; }
-      #status.show { opacity: 1; }
+      /* right column: how to act, undo, restart, tutorial */
+      #controls { position: absolute; right: calc(10px + var(--safe-r)); top: 50%; transform: translateY(-50%); width: 128px; display: flex; flex-direction: column; gap: 8px; }
+      #mode { display: flex; flex-direction: column; border: 2px solid var(--ink); border-radius: 10px; overflow: hidden; background: #fff; }
+      #mode .seg { border: 0; border-radius: 0; min-height: 56px; line-height: 1.15; font-weight: 700; font-size: 15px; background: #fff; }
+      #mode .seg + .seg { border-top: 2px solid var(--ink); }
+      #mode .seg small { display: block; font-weight: 500; font-size: 11px; opacity: .75; }
+      #mode .seg.active { background: var(--ink); color: #fff; }
+      #mode #mode-warmth.active.take { background: var(--cold); color: #fff; }
+      #mode #mode-warmth.active.give { background: var(--warm); color: #3a2400; }
+      .guided { animation: glow 1s ease-in-out infinite; }
+      @keyframes glow { 0%, 100% { box-shadow: 0 0 0 0 rgba(255, 201, 51, .9); } 50% { box-shadow: 0 0 0 8px rgba(255, 201, 51, 0); } }
 
-      .card { inset: 0; margin: auto; width: min(440px, calc(100vw - 24px)); height: fit-content; max-height: calc(100dvh - 24px); overflow: auto; display: none; line-height: 1.45; font-size: 14px; }
+      /* markers drawn over the board */
+      #overlay { position: fixed; inset: 0; pointer-events: none; overflow: hidden; z-index: 3; }
+      .chip { position: absolute; transform: translate(-50%, -50%); padding: 2px 8px; border-radius: 11px; font-size: 12px; font-weight: 700; line-height: 1.15; text-align: center; white-space: nowrap; box-shadow: 0 1px 4px rgba(0,0,0,.3); }
+      .chip small { display: block; font-size: 10px; font-weight: 500; opacity: .9; }
+      .chip.walk { background: #fff; color: var(--ink); }
+      .chip.push { background: #2d2d31; color: #fff; }
+      .chip.take { background: var(--cold); color: #fff; }
+      .chip.give { background: var(--warm); color: #3a2400; }
+      .chip.blocked { background: rgba(50, 50, 50, .55); color: #fff; padding: 1px 7px; font-size: 13px; }
+      .chip.guided { animation: bob .9s ease-in-out infinite; }
+      @keyframes bob { 0%, 100% { transform: translate(-50%, -50%) scale(1); } 50% { transform: translate(-50%, -50%) scale(1.12); } }
+      .tag { position: absolute; transform: translate(-50%, -100%); padding: 2px 9px; border-radius: 10px; font-size: 12px; font-weight: 700; color: #fff; background: var(--ink); box-shadow: 0 1px 4px rgba(0,0,0,.3); display: none; }
+      .tag.show { display: block; }
+      .tag.keeper { background: #d9622a; }
+      .tag.stove { background: #2d2d31; }
+      .tag.goal { background: #f2c14e; color: #3a2a00; }
+      .tag.guided { animation: tagbob .9s ease-in-out infinite; }
+      @keyframes tagbob { 0%, 100% { transform: translate(-50%, -100%); } 50% { transform: translate(-50%, calc(-100% - 5px)); } }
+      #bubble { position: absolute; transform: translate(-50%, -100%); max-width: 210px; background: var(--bad); color: #fff; padding: 6px 10px; border-radius: 10px; font-size: 13px; line-height: 1.3; box-shadow: 0 2px 8px rgba(0,0,0,.35); display: none; }
+      #bubble.show { display: block; }
+
+      .card { position: absolute; inset: 0; margin: auto; width: min(380px, calc(100vw - 24px)); height: fit-content; max-height: calc(100dvh - 24px); overflow: auto; display: none; line-height: 1.45; font-size: 14px; z-index: 6; }
       .card.show { display: block; }
       .card h2 { margin: 0 0 6px; font-size: 18px; }
       .card p { margin: 6px 0; }
@@ -51,18 +92,13 @@
       .card .row button { flex: 1; }
       #win { text-align: center; }
 
-      .mouse-only { display: inline; }
-      .touch-only { display: none; }
-      @media (pointer: coarse) {
-        .mouse-only { display: none; }
-        .touch-only { display: inline; }
-      }
       @media (max-height: 500px) {
         .panel { padding: 8px 12px; }
         #top h1 { font-size: 14px; }
         #controls { gap: 6px; }
-        #mode { min-height: 56px; }
-        .card { font-size: 13px; line-height: 1.35; }
+        #mode .seg { min-height: 52px; }
+        #coach { font-size: 12.5px; line-height: 1.35; }
+        #coach h2 { font-size: 15px; }
       }
 
       #rotate { position: fixed; inset: 0; z-index: 100; display: none; align-items: center; justify-content: center; flex-direction: column; gap: 14px; background: #24323d; color: #fff; text-align: center; padding: 24px; font-size: 18px; }
@@ -75,38 +111,34 @@
     <div id="app"><canvas id="board"></canvas></div>
     <div id="loading">Loading…</div>
 
-    <div id="top" class="panel">
-      <h1>Warmth of the Islands</h1>
-      <div class="sub"><span id="level-name"></span> · <span id="moves">0</span> moves</div>
-      <div id="stone"><b></b><span id="stone-text">Warmstone empty</span></div>
+    <div id="left">
+      <div id="top" class="panel">
+        <h1>Warmth of the Islands</h1>
+        <div class="sub"><span id="level-name"></span> · <span id="moves">0</span> moves</div>
+        <div id="stone"><b></b><span id="stone-text">Warmstone empty</span></div>
+      </div>
+      <div id="coach" class="panel">
+        <div class="step" id="coach-step"></div>
+        <h2 id="coach-title"></h2>
+        <p id="coach-text"></p>
+        <div class="row" id="coach-buttons">
+          <button id="coach-skip" type="button">Skip</button>
+          <button id="coach-next" type="button">Next</button>
+        </div>
+      </div>
     </div>
 
     <div id="controls">
-      <button id="mode" type="button" aria-pressed="false">
-        <span id="mode-name">Walk</span>
-        <small>tap to switch</small>
-      </button>
+      <div id="mode" role="group" aria-label="What a tap does">
+        <button id="mode-walk" class="seg active" type="button">Walk<small>move and push</small></button>
+        <button id="mode-warmth" class="seg take" type="button">Warmth<small id="warmth-sub">take</small></button>
+      </div>
       <button id="undo" type="button">Undo</button>
       <button id="restart" type="button">Restart</button>
-      <button id="help-btn" type="button">How to play</button>
+      <button id="help-btn" type="button">Tutorial</button>
     </div>
 
-    <div id="status"></div>
-
-    <div id="intro" class="card panel">
-      <h2>Grandmother's stove</h2>
-      <p><b>Goal:</b> get the dark stove onto the gold ring.</p>
-      <p>
-        <span class="touch-only">Tap a next-door tile to walk, or to push the stove.</span>
-        <span class="mouse-only">Click a next-door tile to walk, or to push the stove.</span>
-        Warmth is only moved, never made: pick it up from one tile and put it down on another.
-        <span class="touch-only">Press the <b>Walk</b> button to switch to <b>Warmth</b>, then tap a next-door tile to take warmth from it, or give the warmth you carry.</span>
-        <span class="mouse-only">Right-click a next-door tile (or press <kbd>Shift</kbd> + a key) to take warmth from it, or give the warmth you carry.</span>
-      </p>
-      <p>Cold tiles turn to pale ice that holds the stove. Light-blue ice holds only you. Dark water holds nothing.</p>
-      <p class="mouse-only">Keys: <kbd>Q</kbd> <kbd>E</kbd> <kbd>A</kbd> <kbd>D</kbd> <kbd>Z</kbd> <kbd>C</kbd> move, <kbd>U</kbd> undo, <kbd>R</kbd> restart.</p>
-      <div class="row"><button id="intro-ok" type="button">Got it</button></div>
-    </div>
+    <div id="overlay"><div id="bubble"></div></div>
 
     <div id="win" class="card panel">
       <h2>The stove is across!</h2>

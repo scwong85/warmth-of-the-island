@@ -51,6 +51,10 @@ export class BoardView {
   private units = new Map<string, THREE.Object3D>();
   private shadows = new Map<THREE.Object3D, THREE.Mesh>();
   private hoverRing: THREE.Mesh;
+  private flashRing: THREE.Mesh;
+  private flashLife = 0;
+  private guideRings: THREE.Mesh[] = [];
+  private goalPos = new THREE.Vector3();
   private center = new THREE.Vector3();
   private extent = { x: 1, z: 1 };
   private targets = {
@@ -117,6 +121,7 @@ export class BoardView {
     goal.rotation.x = -Math.PI / 2;
     goal.rotation.z = Math.PI / 6;
     goal.position.set(goalPos.x, assets.top("tile_land") + 0.015, goalPos.z);
+    this.goalPos.copy(goal.position);
     this.scene.add(goal);
 
     // hover ring
@@ -128,6 +133,16 @@ export class BoardView {
     this.hoverRing.rotation.z = Math.PI / 6;
     this.hoverRing.visible = false;
     this.scene.add(this.hoverRing);
+
+    // red ring that flashes on a tile when an action there is refused
+    this.flashRing = new THREE.Mesh(
+      new THREE.RingGeometry(0.7, 0.95, 6),
+      new THREE.MeshBasicMaterial({ color: 0xe5484d, side: THREE.DoubleSide, transparent: true, opacity: 0 }),
+    );
+    this.flashRing.rotation.x = -Math.PI / 2;
+    this.flashRing.rotation.z = Math.PI / 6;
+    this.flashRing.visible = false;
+    this.scene.add(this.flashRing);
 
     // the keeper, and the warmstone that floats above them when carried
     this.keeper = assets.clone("keeper");
@@ -235,6 +250,48 @@ export class BoardView {
     return -1;
   }
 
+  /** Pulsing gold rings on the tiles the tutorial points at. An empty list clears them. */
+  setGuides(tiles: number[]): void {
+    for (const r of this.guideRings) this.scene.remove(r);
+    this.guideRings = tiles.map((tile) => {
+      const c = this.level.coords[tile]!;
+      const p = hexToWorld(c.q, c.r);
+      const ring = new THREE.Mesh(
+        new THREE.RingGeometry(0.72, 0.94, 6),
+        new THREE.MeshBasicMaterial({ color: 0xffc933, side: THREE.DoubleSide, transparent: true, opacity: 0.95 }),
+      );
+      ring.rotation.x = -Math.PI / 2;
+      ring.rotation.z = Math.PI / 6;
+      ring.position.set(p.x, this.tops[tile]! + 0.03, p.z);
+      this.scene.add(ring);
+      return ring;
+    });
+  }
+
+  /** Flash a tile red for a moment, to show where a refused action was aimed. */
+  flash(tile: number): void {
+    const c = this.level.coords[tile]!;
+    const p = hexToWorld(c.q, c.r);
+    this.flashRing.position.set(p.x, this.tops[tile]! + 0.04, p.z);
+    this.flashRing.visible = true;
+    this.flashLife = 1;
+  }
+
+  /** Screen position (client pixels) just above the keeper, the stove or the goal. */
+  anchor(what: "keeper" | "stove" | "goal"): { x: number; y: number } {
+    const v = new THREE.Vector3();
+    if (what === "keeper") v.copy(this.keeper.position).add(new THREE.Vector3(0, this.stone.visible ? 1.5 : 1.15, 0));
+    else if (what === "stove") v.copy([...this.units.values()][0]!.position).add(new THREE.Vector3(0, 1.0, 0));
+    else v.copy(this.goalPos).add(new THREE.Vector3(0, 1.0, 0));
+    return this.toClient(v);
+  }
+
+  private toClient(world: THREE.Vector3): { x: number; y: number } {
+    const p = world.clone().project(this.camera);
+    const rect = this.canvas.getBoundingClientRect();
+    return { x: rect.left + ((p.x + 1) / 2) * rect.width, y: rect.top + ((1 - p.y) / 2) * rect.height };
+  }
+
   /** Highlight a tile, or pass -1 to clear. Warmth mode uses the warmth colour. */
   setHover(tile: number, warmth = false): void {
     if (tile < 0) {
@@ -265,12 +322,7 @@ export class BoardView {
     const c = this.level.coords[tile]!;
     const p = hexToWorld(c.q, c.r);
     p.y = this.tops[tile]!;
-    p.project(this.camera);
-    const rect = this.canvas.getBoundingClientRect();
-    return {
-      x: rect.left + ((p.x + 1) / 2) * rect.width,
-      y: rect.top + ((1 - p.y) / 2) * rect.height,
-    };
+    return this.toClient(p);
   }
 
   private resize = (): void => {
@@ -328,6 +380,14 @@ export class BoardView {
     this.stone.position.set(kp.x, kp.y + hop + 1.12 + Math.sin(this.time * 2.4) * 0.04, kp.z);
     this.stone.rotation.y = this.time * 1.2;
     this.stoneLight.position.copy(this.stone.position);
+
+    const pulse = 1 + 0.08 * Math.sin(this.time * 5);
+    for (const r of this.guideRings) r.scale.setScalar(pulse);
+    if (this.flashLife > 0) {
+      this.flashLife = Math.max(0, this.flashLife - dt * 1.3);
+      (this.flashRing.material as THREE.MeshBasicMaterial).opacity = Math.min(1, this.flashLife * 1.5);
+      this.flashRing.visible = this.flashLife > 0;
+    }
 
     for (const [owner, shadow] of this.shadows) {
       shadow.position.set(owner.position.x, owner.position.y + 0.012, owner.position.z);

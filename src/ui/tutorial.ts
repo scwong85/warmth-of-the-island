@@ -1,0 +1,118 @@
+import type { Dir } from "../rules/hex.ts";
+import type { Mode } from "./pointer.ts";
+
+/** What a step points at. Tile guides are a direction from where the keeper stands. */
+export type Guide =
+  | { kind: "keeper" }
+  | { kind: "stove" }
+  | { kind: "goal" }
+  | { kind: "tile"; dir: Dir }
+  | { kind: "mode"; mode: Mode };
+
+export type Wait =
+  | { kind: "ack" } // press Next
+  | { kind: "mode"; mode: Mode } // press the Walk or Warmth button
+  | { kind: "action"; type: "move" | "take" | "give"; dir: Dir };
+
+export interface TutorialStep {
+  title: string;
+  text: string;
+  guides: Guide[];
+  wait: Wait;
+}
+
+/**
+ * Level 1 tutorial. The three action steps are real moves on the real board, chosen so the
+ * level is still winnable afterwards (tests/tutorial.test.ts checks this with the solver).
+ * Keeper starts at (0,1), the stove at (0,0), the three strait tiles are to the east.
+ */
+export const LEVEL1_TUTORIAL: TutorialStep[] = [
+  {
+    title: "This is you",
+    text: "You are the island keeper, the one in the orange coat. You can move to the tiles around you.",
+    guides: [{ kind: "keeper" }],
+    wait: { kind: "ack" },
+  },
+  {
+    title: "Your job",
+    text: "Grandmother needs her iron stove at her cottage. Push it onto the gold ring on the far shore.",
+    guides: [{ kind: "stove" }, { kind: "goal" }],
+    wait: { kind: "ack" },
+  },
+  {
+    title: "The problem",
+    text: "The stove is heavy. Land and thick ice hold it. Light-blue thin ice holds only you, and dark water holds nothing.",
+    guides: [],
+    wait: { kind: "ack" },
+  },
+  {
+    title: "Walk",
+    text: "To move, tap a tile next to you. Tap the glowing tile to step onto the thin ice.",
+    guides: [{ kind: "tile", dir: 0 }],
+    wait: { kind: "action", type: "move", dir: 0 },
+  },
+  {
+    title: "Switch to Warmth",
+    text: "You carry a warmstone that can hold warmth. Press Warmth to use it instead of walking.",
+    guides: [{ kind: "mode", mode: "warmth" }],
+    wait: { kind: "mode", mode: "warmth" },
+  },
+  {
+    title: "Take warmth",
+    text: "Tap the glowing tile to take its warmth. A colder tile freezes into thick ice that can carry the stove.",
+    guides: [{ kind: "tile", dir: 2 }],
+    wait: { kind: "action", type: "take", dir: 2 },
+  },
+  {
+    title: "Give warmth",
+    text: "Your stone is full. Tap the glowing tile to give the warmth away. It melts into water. Warmth is only moved, never made.",
+    guides: [{ kind: "tile", dir: 4 }],
+    wait: { kind: "action", type: "give", dir: 4 },
+  },
+  {
+    title: "Your turn",
+    text: "Freeze the other two strait tiles the same way: take warmth from each, give it to the water. Then walk into the stove to push it across. Undo is always there.",
+    guides: [],
+    wait: { kind: "ack" },
+  },
+];
+
+export function tutorialFor(levelId: string): TutorialStep[] | null {
+  return levelId === "level1" ? LEVEL1_TUTORIAL : null;
+}
+
+/** Progress through a list of steps. Pure, so it can be tested without a browser. */
+export class Tutorial {
+  index = 0;
+
+  constructor(readonly steps: TutorialStep[]) {}
+
+  get step(): TutorialStep {
+    return this.steps[this.index]!;
+  }
+
+  get done(): boolean {
+    return this.index >= this.steps.length;
+  }
+
+  /** Called when the player acts. Returns true if it was the step's action. */
+  onAction(type: "move" | "take" | "give", dir: Dir): boolean {
+    const w = this.step.wait;
+    if (this.done || w.kind !== "action" || w.type !== type || w.dir !== dir) return false;
+    this.index++;
+    return true;
+  }
+
+  onMode(mode: Mode): boolean {
+    const w = this.step.wait;
+    if (this.done || w.kind !== "mode" || w.mode !== mode) return false;
+    this.index++;
+    return true;
+  }
+
+  onNext(): boolean {
+    if (this.done || this.step.wait.kind !== "ack") return false;
+    this.index++;
+    return true;
+  }
+}

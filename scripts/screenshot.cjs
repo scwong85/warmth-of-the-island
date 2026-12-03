@@ -38,12 +38,20 @@ const movesOf = async (page) => Number(await page.textContent("#moves"));
 
 async function desktop(browser, steps) {
   const { context, page } = await open(browser, { viewport: { width: 1100, height: 700 } }, "desktop");
-  check(await page.isVisible("#intro"), "desktop: intro card should show on load");
-  await page.screenshot({ path: path.join(OUT, "m2-intro.png") });
-  await page.click("#intro-ok");
-  check(!(await page.isVisible("#intro")), "desktop: intro should close");
-  await page.screenshot({ path: path.join(OUT, "m2-start.png") });
+  check((await page.textContent("#coach-title")) === "This is you", "desktop: tutorial should start on load");
+  check(await page.isVisible(".tag.keeper"), "desktop: the You tag should show");
+  await page.screenshot({ path: path.join(OUT, "m3-tutorial.png") });
+  await page.click("#coach-skip");
+  check((await page.textContent("#coach-title")).includes("stove"), "desktop: after skip the goal hint shows");
+  await page.screenshot({ path: path.join(OUT, "m3-start.png") });
   check((await movesOf(page)) === 0, "desktop: moves should start at 0");
+  check((await page.locator(".chip").count()) > 0, "desktop: action chips should show");
+
+  // pushing the stove north has nothing behind it: say why
+  await page.keyboard.press("q");
+  check((await page.textContent("#bubble")).includes("no ice or land behind"), "desktop: refusal bubble should explain the push");
+  check((await movesOf(page)) === 0, "desktop: a refused push should not count");
+  await page.screenshot({ path: path.join(OUT, "m3-refusal.png") });
 
   for (let i = 0; i < steps.length; i++) {
     const [type, dir] = steps[i];
@@ -52,13 +60,13 @@ async function desktop(browser, steps) {
     await page.waitForTimeout(60);
     if (i === 7) {
       await page.waitForTimeout(400);
-      await page.screenshot({ path: path.join(OUT, "m2-mid.png") });
+      await page.screenshot({ path: path.join(OUT, "m3-mid.png") });
     }
   }
   await page.waitForTimeout(600);
   check((await movesOf(page)) === steps.length, `desktop: moves should be ${steps.length}`);
   check(await page.isVisible("#win"), "desktop: win panel should show");
-  await page.screenshot({ path: path.join(OUT, "m2-win.png") });
+  await page.screenshot({ path: path.join(OUT, "m3-win.png") });
 
   await page.keyboard.press("u");
   check((await movesOf(page)) === steps.length - 1, "desktop: undo should remove one move");
@@ -67,7 +75,7 @@ async function desktop(browser, steps) {
   check((await movesOf(page)) === 0, "desktop: restart should reset moves");
 
   for (let i = 0; i < 4; i++) await page.keyboard.press("d");
-  check((await page.textContent("#status")).includes("Can't"), "desktop: illegal move should show a message");
+  check((await page.textContent("#coach-text")).length > 10 && (await page.isVisible("#bubble")), "desktop: illegal move should explain itself");
   await page.keyboard.press("r");
 
   // mouse: right-click takes, left-click walks, a distant click is rejected
@@ -80,7 +88,7 @@ async function desktop(browser, steps) {
   check((await movesOf(page)) === 2, "desktop: left-click should walk");
   const far = (await at(() => window.__game.tiles()))[7];
   await page.mouse.click(far.x, far.y);
-  check((await page.textContent("#status")).includes("far"), "desktop: far click should say so");
+  check((await page.textContent("#bubble")).includes("Too far"), "desktop: far click should say so");
   check((await movesOf(page)) === 2, "desktop: far click should not count");
   await context.close();
 }
@@ -91,59 +99,70 @@ async function phone(browser, deviceName, steps, shot) {
   const vp = page.viewportSize();
   check(vp.width > vp.height, `${label}: should be landscape`);
   check(!(await page.isVisible("#rotate")), `${label}: rotate prompt must be hidden in landscape`);
-  check(await page.isVisible("#intro"), `${label}: intro card should show`);
   check(await page.evaluate(() => matchMedia("(pointer: coarse)").matches), `${label}: expected a coarse pointer`);
-  check(await page.isVisible(".touch-only"), `${label}: touch wording should show`);
-  await page.screenshot({ path: path.join(OUT, `m2-${shot}-intro.png`) });
-  await page.tap("#intro-ok");
-  check(!(await page.isVisible("#intro")), `${label}: intro should close on tap`);
+  check((await page.textContent("#coach-title")) === "This is you", `${label}: tutorial should start`);
+  await page.screenshot({ path: path.join(OUT, `m3-${shot}-tutorial.png`) });
 
   // controls are big enough and on screen
-  for (const id of ["#mode", "#undo", "#restart", "#help-btn"]) {
+  for (const id of ["#mode-walk", "#mode-warmth", "#undo", "#restart", "#help-btn", "#coach-next", "#coach-skip"]) {
     const b = await page.locator(id).boundingBox();
     check(b && b.height >= 44 && b.width >= 44, `${label}: ${id} is smaller than 44px`);
     check(b && b.x >= 0 && b.y >= 0 && b.x + b.width <= vp.width && b.y + b.height <= vp.height, `${label}: ${id} is off screen`);
   }
   // every tile is on screen and not under a HUD panel
-  const panels = await page.evaluate(() => ["#top", "#controls"].map((s) => { const r = document.querySelector(s).getBoundingClientRect(); return { l: r.left, t: r.top, r: r.right, b: r.bottom }; }));
+  const panels = await page.evaluate(() => ["#left", "#controls"].map((s) => { const r = document.querySelector(s).getBoundingClientRect(); return { l: r.left, t: r.top, r: r.right, b: r.bottom }; }));
   const tiles = await page.evaluate(() => window.__game.tiles());
   tiles.forEach((t, i) => {
     check(t.x > 30 && t.x < vp.width - 30 && t.y > 30 && t.y < vp.height - 30, `${label}: tile ${i} is off screen (${Math.round(t.x)},${Math.round(t.y)})`);
     for (const p of panels) check(!(t.x > p.l - 20 && t.x < p.r + 20 && t.y > p.t - 20 && t.y < p.b + 20), `${label}: tile ${i} is covered by a panel`);
   });
-  // tile spacing gives a usable tap target (flat width of a hex in px)
-  const gap = Math.abs(tiles[0].x - tiles[1].x) - 0; // tiles 0 and 1 are neighbours in a row
+  const gap = Math.abs(tiles[0].x - tiles[1].x);
   check(gap >= 44, `${label}: tiles are only ${Math.round(gap)}px apart`);
-  await page.screenshot({ path: path.join(OUT, `m2-${shot}-start.png`) });
+
+  // the tutorial, by taps only
+  const tapNeighbor = async (d) => { const p = await page.evaluate((x) => window.__game.neighbor(x), d); await page.touchscreen.tap(p.x, p.y); await page.waitForTimeout(80); };
+  for (let i = 0; i < 3; i++) { await page.tap("#coach-next"); await page.waitForTimeout(60); }
+  check((await page.textContent("#coach-title")) === "Walk", `${label}: tutorial should reach the Walk step`);
+  await tapNeighbor(0);
+  check((await movesOf(page)) === 1, `${label}: tutorial walk should count`);
+  await page.tap("#mode-warmth");
+  await tapNeighbor(2);
+  check((await movesOf(page)) === 2, `${label}: tutorial take should count`);
+  await page.screenshot({ path: path.join(OUT, `m3-${shot}-give.png`) });
+  await tapNeighbor(4);
+  check((await movesOf(page)) === 3, `${label}: tutorial give should count`);
+  await page.tap("#coach-next");
+  check((await page.textContent("#coach-title")).includes("stove"), `${label}: coach should switch to the goal hint`);
+  await page.screenshot({ path: path.join(OUT, `m3-${shot}-start.png`) });
+  await page.tap("#restart");
+  check((await movesOf(page)) === 0, `${label}: restart after the tutorial should work`);
 
   // play the whole level by tapping only
-  const isWarmth = () => page.$eval("#mode", (b) => b.classList.contains("warmth"));
+  const isWarmth = () => page.$eval("#mode-warmth", (b) => b.classList.contains("active"));
   for (let i = 0; i < steps.length; i++) {
     const [type, dir] = steps[i];
-    const want = type === "move" ? false : true;
-    if ((await isWarmth()) !== want) await page.tap("#mode");
-    const p = await page.evaluate((d) => window.__game.neighbor(d), Number(dir));
-    await page.touchscreen.tap(p.x, p.y);
-    await page.waitForTimeout(60);
+    const want = type !== "move";
+    if ((await isWarmth()) !== want) await page.tap(want ? "#mode-warmth" : "#mode-walk");
+    await tapNeighbor(Number(dir));
     check((await movesOf(page)) === i + 1, `${label}: tap ${i + 1} (${type}:${dir}) was not accepted`);
     if (problems.length > 20) break;
   }
   await page.waitForTimeout(600);
   check(await page.isVisible("#win"), `${label}: win panel should show after tapping the solution`);
-  await page.screenshot({ path: path.join(OUT, `m2-${shot}-win.png`) });
+  await page.screenshot({ path: path.join(OUT, `m3-${shot}-win.png`) });
   await page.tap("#win-undo");
   check((await movesOf(page)) === steps.length - 1, `${label}: undo button should work by tap`);
   await page.tap("#restart");
   check((await movesOf(page)) === 0, `${label}: restart button should work by tap`);
   await page.tap("#help-btn");
-  check(await page.isVisible("#intro"), `${label}: help button should reopen the intro`);
+  check((await page.textContent("#coach-title")) === "This is you", `${label}: tutorial button should replay the tutorial`);
   await context.close();
 }
 
 async function portrait(browser) {
   const { context, page } = await open(browser, { ...devices["iPhone 13"] }, "portrait");
   check(await page.isVisible("#rotate"), "portrait: rotate prompt should show");
-  await page.screenshot({ path: path.join(OUT, "m2-phone-portrait.png") });
+  await page.screenshot({ path: path.join(OUT, "m3-phone-portrait.png") });
   await context.close();
 }
 

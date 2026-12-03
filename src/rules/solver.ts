@@ -1,5 +1,5 @@
 import { isWon, legalMoves, stateKey } from "./game.ts";
-import type { Action, Level } from "./types.ts";
+import type { Action, GameState, Level } from "./types.ts";
 
 export interface SolveResult {
   /** Shortest list of actions to win, or null if the level cannot be won. */
@@ -9,9 +9,11 @@ export interface SolveResult {
   truncated: boolean;
 }
 
-/** Breadth-first search over the whole state space, so the first win is the shortest. */
-export function solve(level: Level, maxStates = 2_000_000): SolveResult {
-  const start = level.initial;
+/**
+ * Breadth-first search over the whole state space, so the first win is the shortest.
+ * `start` lets callers ask "can this position still be won?", for example mid-tutorial.
+ */
+export function solve(level: Level, maxStates = 2_000_000, start: GameState = level.initial): SolveResult {
   const startKey = stateKey(start);
   const parent = new Map<string, { from: string; action: Action } | null>([[startKey, null]]);
   let frontier = [start];

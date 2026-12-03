@@ -217,3 +217,72 @@ describe("scenery", () => {
     expect(solve(bare).solution!.length).toBe(solve(level1).solution!.length);
   });
 });
+
+import { explainRefusal } from "../src/rules/index.ts";
+
+describe("explainRefusal", () => {
+  const start = level1.initial;
+  const why = (s: GameState, type: Action["type"], dir: Action["dir"]) => explainRefusal(level1, s, { type, dir });
+
+  it("is null for allowed actions", () => {
+    expect(why(start, "move", 5)).toBeNull();
+    expect(why(start, "take", 1)).toBeNull();
+  });
+
+  it("says there is no tile at the edge", () => {
+    expect(why(run(level1, start, [["move", 3]]), "move", 3)).toBe("no_tile");
+  });
+
+  it("explains open water, thin ice and the map edge when pushing the stove", () => {
+    expect(why(start, "move", 2)).toBe("push_edge"); // stove at (0,0), nothing behind it to the north
+    const west = run(level1, start, [["move", 3], ["move", 2]]); // stand west of the stove
+    expect(why(west, "move", 0)).toBe("push_thin"); // (1,0) is thin ice
+    const bay = run(level1, start, [["take", 1], ["give", 0]]);
+    expect(why(bay, "move", 0)).toBe("sink_player"); // (1,1) is now open water
+  });
+
+  it("explains stone problems and tile limits", () => {
+    expect(why(start, "give", 1)).toBe("stone_empty");
+    const full = run(level1, start, [["take", 1]]);
+    expect(why(full, "take", 0)).toBe("stone_full");
+    expect(why(full, "give", 3)).toBe("not_water"); // (-1,1) is land
+    const empty = run(level1, full, [["give", 0]]);
+    expect(why(empty, "take", 1)).toBe("take_min"); // (1,0) is already thick ice
+    const again = run(level1, empty, [["take", 5]]);
+    expect(why(again, "give", 0)).toBe("give_max"); // (1,1) is already open water
+  });
+
+  it("explains melting the ground under the stove", () => {
+    const s = run(level1, start, [["take", 1], ["give", 0], ["move", 3], ["move", 2], ["move", 0], ["move", 5], ["take", 0]]);
+    expect(why(s, "give", 1)).toBe("melt_stove");
+  });
+
+  it("agrees with step on every action in random play", () => {
+    let seed = 777;
+    const rand = () => (seed = (seed * 1664525 + 1013904223) >>> 0) / 2 ** 32;
+    for (let r = 0; r < 150; r++) {
+      let s = level1.initial;
+      for (let i = 0; i < 60; i++) {
+        for (const type of ["move", "take", "give"] as const) {
+          for (const dir of DIRS) {
+            const allowed = step(level1, s, { type, dir }) !== null;
+            const reason = explainRefusal(level1, s, { type, dir });
+            expect(reason === null).toBe(allowed);
+            if (reason) expect(reason).not.toBe("unstable");
+          }
+        }
+        const moves = legalMoves(level1, s);
+        if (moves.length === 0) break;
+        s = moves[Math.floor(rand() * moves.length)]!.state;
+      }
+    }
+  });
+});
+
+describe("solve from a position", () => {
+  it("can start from a mid-game state", () => {
+    const mid = run(level1, level1.initial, [["take", 1]]);
+    const r = solve(level1, 2_000_000, mid);
+    expect(r.solution).not.toBeNull();
+  });
+});

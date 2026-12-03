@@ -1,6 +1,6 @@
 import { DIRS, hexKey, neighbor } from "./hex.ts";
 import type { Action, GameState, Level, LevelDef } from "./types.ts";
-import { supports, totalWarmth } from "./warmth.ts";
+import { supports, temperature, totalWarmth } from "./warmth.ts";
 
 /** Build a Level from level JSON. Throws if the file breaks the warmth invariant. */
 export function loadLevel(def: LevelDef): Level {
@@ -112,6 +112,53 @@ function withOffset(offsets: number[], tile: number, delta: number): number[] {
   const copy = offsets.slice();
   copy[tile] = copy[tile]! + delta;
   return copy;
+}
+
+/** Why an action is refused. The UI turns each code into a sentence for the player. */
+export type Refusal =
+  | "no_tile" // nothing in that direction
+  | "sink_player" // open water would not hold you
+  | "push_edge" // no tile behind the stove
+  | "push_blocked" // something else is behind the stove
+  | "push_thin" // thin ice is too weak for the heavy stove
+  | "push_water" // the stove would sink in open water
+  | "stone_full" // tried to take with a full stone
+  | "stone_empty" // tried to give with an empty stone
+  | "not_water" // land has no warmth to move
+  | "take_min" // ice is already as thick as it gets
+  | "give_max" // tile is already open water
+  | "melt_stove" // warming this tile would drop the stove
+  | "unstable"; // refused for a reason not listed above
+
+/** null if the action is allowed, otherwise the reason it is not. Agrees with `step` exactly. */
+export function explainRefusal(level: Level, s: GameState, a: Action): Refusal | null {
+  if (step(level, s, a)) return null;
+  const target = level.neighbors[s.player]![a.dir]!;
+  if (target < 0) return "no_tile";
+  switch (a.type) {
+    case "move": {
+      const pushed = s.objects.find((o) => o.tile === target);
+      if (pushed) {
+        const dest = level.neighbors[target]![a.dir]!;
+        if (dest < 0) return "push_edge";
+        if (s.objects.some((o) => o.tile === dest)) return "push_blocked";
+        if (!supports(level, s, dest, pushed.type)) {
+          return temperature(level, s, dest) === 0 ? "push_thin" : "push_water";
+        }
+        return "unstable";
+      }
+      return supports(level, s, target, "player") ? "unstable" : "sink_player";
+    }
+    case "take":
+      if (s.carried !== 0) return "stone_full";
+      if (level.tileKinds[target] !== "water") return "not_water";
+      return s.offsets[target]! <= -1 ? "take_min" : "unstable";
+    case "give":
+      if (s.carried !== 1) return "stone_empty";
+      if (level.tileKinds[target] !== "water") return "not_water";
+      if (s.offsets[target]! >= 1) return "give_max";
+      return s.objects.some((o) => o.tile === target) ? "melt_stove" : "unstable";
+  }
 }
 
 export function isWon(level: Level, s: GameState): boolean {
