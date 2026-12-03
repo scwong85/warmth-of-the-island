@@ -18,3 +18,5 @@ export const REFUSAL_TEXT: Record<Refusal, string> = {
 };
 
 export const TOO_FAR = "Too far. You can only reach the six tiles around you.";
+
+export const SELF_TILE = "You cannot take or give warmth on the tile you are standing on. Pick a tile next to you.";

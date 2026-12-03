@@ -47,6 +47,12 @@ async function desktop(browser, steps) {
   check((await movesOf(page)) === 0, "desktop: moves should start at 0");
   check((await page.locator(".chip").count()) > 0, "desktop: action chips should show");
 
+  // tapping your own tile explains itself
+  const me = await page.evaluate(() => window.__game.self());
+  await page.mouse.click(me.x, me.y);
+  check((await page.textContent("#bubble")).includes("standing on"), "desktop: tapping your own tile should say why not");
+  check((await movesOf(page)) === 0, "desktop: self tap should not count");
+
   // pushing the stove north has nothing behind it: say why
   await page.keyboard.press("q");
   check((await page.textContent("#bubble")).includes("no ice or land behind"), "desktop: refusal bubble should explain the push");

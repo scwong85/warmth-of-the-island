@@ -5,7 +5,7 @@ import type { LevelDef } from "./rules/types.ts";
 import { BoardView } from "./render/board.ts";
 import { loadAssets } from "./render/assets.ts";
 import { interpretKey } from "./ui/keys.ts";
-import { REFUSAL_TEXT, TOO_FAR } from "./ui/messages.ts";
+import { REFUSAL_TEXT, SELF_TILE, TOO_FAR } from "./ui/messages.ts";
 import { pointerAction, type Mode } from "./ui/pointer.ts";
 import { hintFor, previewActions, type TilePreview } from "./ui/preview.ts";
 import { Session } from "./ui/session.ts";
@@ -114,7 +114,7 @@ function refresh(): void {
   $("moves").textContent = String(session.moves);
   const full = state.carried === 1;
   $("stone").classList.toggle("full", full);
-  $("stone-text").textContent = full ? "Warmstone full: carries 1 warmth" : "Warmstone empty: take warmth to fill it";
+  $("stone-text").textContent = full ? "Warmstone full. Now GIVE it to a tile" : "Warmstone empty. First TAKE warmth";
 
   $("mode-walk").classList.toggle("active", mode === "walk");
   $("mode-warmth").classList.toggle("active", mode === "warmth");
@@ -311,6 +311,7 @@ canvas.addEventListener("pointerdown", (e) => {
   const tile = view.pickTile(e.clientX, e.clientY);
   if (tile < 0) return;
   const dir = dirTo(tile);
+  if (tile === session.state.player) return refuse(tile, SELF_TILE);
   if (dir === null) return refuse(tile, TOO_FAR);
   act(action, dir);
 });
@@ -366,6 +367,7 @@ function layout(): void {
 // Test hook for the Playwright check (?test): where tiles are on screen.
 if (new URLSearchParams(location.search).has("test")) {
   (window as unknown as Record<string, unknown>).__game = {
+    self: () => view.tileToClient(session.state.player),
     tiles: () => level.coords.map((_, i) => view.tileToClient(i)),
     neighbor: (dir: Dir) => {
       const t = tileFor(dir);

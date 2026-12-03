@@ -51,10 +51,10 @@ export function hintFor(level: Level, state: GameState, mode: Mode): string {
   }
   if (state.carried === 1) {
     return mode === "warmth"
-      ? "Your warmstone is full. Tap a nearby tile to give it the warmth: it gets warmer and melts."
-      : "Your warmstone is full. Press Warmth, then tap a nearby tile to give it the warmth.";
+      ? "Step 2 of 2: your warmstone is full. Tap another tile next to you to give it the warmth: it gets warmer and melts."
+      : "Step 2 of 2: your warmstone is full. Press Warmth, then tap a tile next to you to give the warmth away.";
   }
   return mode === "warmth"
-    ? "Tap a nearby ice or water tile to take its warmth: it gets colder and freezes thicker."
-    : "Walk to the stove and push it. If ice is in the way, press Warmth to freeze it.";
+    ? "Step 1 of 2: tap an ice or water tile next to you to take its warmth: it gets colder and freezes thicker. Then give the warmth to another tile."
+    : "Walk to the stove and push it. If ice is in the way: press Warmth, take warmth from it (step 1), then give that warmth to another tile (step 2).";
 }
