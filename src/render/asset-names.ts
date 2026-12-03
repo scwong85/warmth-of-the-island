@@ -6,6 +6,7 @@ export const ASSET_NAMES = [
   "tile_land",
   "tile_rock",
   "stove",
+  "crate",
   "sled",
   "warmstone",
   "keeper",

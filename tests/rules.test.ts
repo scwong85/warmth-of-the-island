@@ -254,7 +254,7 @@ describe("explainRefusal", () => {
 
   it("explains melting the ground under the stove", () => {
     const s = run(level1, start, [["take", 1], ["give", 0], ["move", 3], ["move", 2], ["move", 0], ["move", 5], ["take", 0]]);
-    expect(why(s, "give", 1)).toBe("melt_stove");
+    expect(why(s, "give", 1)).toBe("melt_object");
   });
 
   it("agrees with step on every action in random play", () => {
@@ -284,5 +284,78 @@ describe("solve from a position", () => {
     const mid = run(level1, level1.initial, [["take", 1]]);
     const r = solve(level1, 2_000_000, mid);
     expect(r.solution).not.toBeNull();
+  });
+});
+
+describe("crates and several goals", () => {
+  const tile = (q: number, r: number, kind: "land" | "water", offset = 0) => ({ q, r, kind, offset });
+  const crateLevel = (extra: Partial<LevelDef> = {}): Level =>
+    loadLevel({
+      id: "t",
+      name: "t",
+      season: "winter",
+      tiles: [tile(0, 0, "land"), tile(1, 0, "water"), tile(2, 0, "water"), tile(3, 0, "land")],
+      player: { q: 0, r: 0 },
+      carried: 0,
+      objects: [{ id: "crate", type: "crate", q: 1, r: 0 }],
+      goal: { object: "crate", q: 3, r: 0 },
+      ...extra,
+    } as LevelDef);
+
+  it("thin ice holds a crate but not a stove", () => {
+    const lv = crateLevel();
+    expect(supports(lv, lv.initial, T(lv, 1, 0), "crate")).toBe(true);
+    expect(supports(lv, lv.initial, T(lv, 1, 0), "stove")).toBe(false);
+  });
+
+  it("open water sinks a crate", () => {
+    const lv = crateLevel({
+      tiles: [tile(0, 0, "land"), tile(1, 0, "water"), tile(2, 0, "water", 1), tile(3, 0, "land"), tile(3, 1, "water", -1)],
+    });
+    expect(supports(lv, lv.initial, T(lv, 2, 0), "crate")).toBe(false);
+    // the player at (0,0) cannot push the crate east onto the open water at (2,0)
+    expect(step(lv, lv.initial, { type: "move", dir: 0 })).toBeNull();
+  });
+
+  it("is pushed over thin ice and won on arrival", () => {
+    const lv = crateLevel();
+    const s = run(lv, lv.initial, [["move", 0], ["move", 0]]);
+    expect(isWon(lv, s)).toBe(true);
+    expect(totalWarmth(s)).toBe(0);
+  });
+
+  it("needs every object on its own goal", () => {
+    const lv = loadLevel({
+      id: "t2",
+      name: "t2",
+      season: "winter",
+      tiles: [tile(0, 0, "land"), tile(1, 0, "land"), tile(2, 0, "land"), tile(3, 0, "land"), tile(0, 1, "land"), tile(1, 1, "land"), tile(2, 1, "land")],
+      player: { q: 0, r: 1 },
+      carried: 0,
+      objects: [
+        { id: "crate", type: "crate", q: 1, r: 0 },
+        { id: "stove", type: "stove", q: 1, r: 1 },
+      ],
+      goals: [
+        { object: "crate", q: 2, r: 0 },
+        { object: "stove", q: 2, r: 1 },
+      ],
+    } as unknown as LevelDef);
+    expect(lv.goals).toHaveLength(2);
+    const once = run(lv, lv.initial, [["move", 0]]); // the stove reaches its ring, the crate has not moved
+    expect(isWon(lv, once)).toBe(false);
+  });
+
+  it("rejects a goal for an unknown object or two goals on one tile", () => {
+    expect(() => crateLevel({ goal: { object: "ghost", q: 3, r: 0 } })).toThrow();
+    expect(() =>
+      crateLevel({
+        goal: undefined,
+        goals: [
+          { object: "crate", q: 3, r: 0 },
+          { object: "crate", q: 0, r: 0 },
+        ],
+      }),
+    ).toThrow();
   });
 });

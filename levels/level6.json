@@ -1,0 +1,149 @@
+{
+  "id": "level6",
+  "name": "Crossed Currents",
+  "par": 29,
+  "season": "winter",
+  "tiles": [
+    {
+      "q": -1,
+      "r": 0,
+      "kind": "land"
+    },
+    {
+      "q": 0,
+      "r": 0,
+      "kind": "land"
+    },
+    {
+      "q": 1,
+      "r": 0,
+      "kind": "water",
+      "offset": 0
+    },
+    {
+      "q": 2,
+      "r": 0,
+      "kind": "water",
+      "offset": 0
+    },
+    {
+      "q": 3,
+      "r": 0,
+      "kind": "water",
+      "offset": 0
+    },
+    {
+      "q": 4,
+      "r": 0,
+      "kind": "water",
+      "offset": 0
+    },
+    {
+      "q": 5,
+      "r": 0,
+      "kind": "land"
+    },
+    {
+      "q": 6,
+      "r": 0,
+      "kind": "land"
+    },
+    {
+      "q": -1,
+      "r": 1,
+      "kind": "land"
+    },
+    {
+      "q": 0,
+      "r": 1,
+      "kind": "land"
+    },
+    {
+      "q": 1,
+      "r": 1,
+      "kind": "water",
+      "offset": -1
+    },
+    {
+      "q": 2,
+      "r": 1,
+      "kind": "water",
+      "offset": 1
+    },
+    {
+      "q": 3,
+      "r": 1,
+      "kind": "water",
+      "offset": 0
+    },
+    {
+      "q": 4,
+      "r": 1,
+      "kind": "water",
+      "offset": 0
+    },
+    {
+      "q": 5,
+      "r": 1,
+      "kind": "land"
+    },
+    {
+      "q": 6,
+      "r": 1,
+      "kind": "land"
+    }
+  ],
+  "player": {
+    "q": -1,
+    "r": 1
+  },
+  "carried": 0,
+  "objects": [
+    {
+      "id": "stove",
+      "type": "stove",
+      "q": 0,
+      "r": 0
+    },
+    {
+      "id": "crate",
+      "type": "crate",
+      "q": 0,
+      "r": 1
+    }
+  ],
+  "goals": [
+    {
+      "object": "stove",
+      "q": 5,
+      "r": 0
+    },
+    {
+      "object": "crate",
+      "q": 5,
+      "r": 1
+    }
+  ],
+  "scenery": [
+    {
+      "asset": "pine",
+      "q": 0,
+      "r": -1
+    },
+    {
+      "asset": "birch",
+      "q": -1,
+      "r": -1
+    },
+    {
+      "asset": "cottage",
+      "q": 6,
+      "r": -1
+    },
+    {
+      "asset": "pine",
+      "q": 6,
+      "r": 2
+    }
+  ]
+}

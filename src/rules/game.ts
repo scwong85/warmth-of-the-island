@@ -33,6 +33,14 @@ export function loadLevel(def: LevelDef): Level {
     throw new Error(`${def.id}: offsets plus carried warmth must sum to zero`);
   }
 
+  const goals = def.goals ?? (def.goal ? [def.goal] : []);
+  if (goals.length === 0) throw new Error(`${def.id}: no goal`);
+  for (const g of goals) {
+    if (!def.objects.some((o) => o.id === g.object)) throw new Error(`${def.id}: goal for unknown object ${g.object}`);
+  }
+  if (new Set(goals.map((g) => g.object)).size !== goals.length) throw new Error(`${def.id}: two goals for one object`);
+  if (new Set(goals.map((g) => hexKey(g))).size !== goals.length) throw new Error(`${def.id}: two goals on one tile`);
+
   const scenery = def.scenery ?? [];
   for (const sc of scenery) {
     if (index.has(hexKey(sc))) throw new Error(`${def.id}: scenery ${sc.asset} sits on a game tile (${hexKey(sc)})`);
@@ -47,8 +55,7 @@ export function loadLevel(def: LevelDef): Level {
     neighbors: def.tiles.map((t) =>
       DIRS.map((d) => index.get(hexKey(neighbor(t, d))) ?? -1),
     ),
-    goalObject: def.goal.object,
-    goalTile: at(def.goal, "goal"),
+    goals: goals.map((g) => ({ object: g.object, tile: at(g, `goal of ${g.object}`) })),
     scenery,
     initial,
   };
@@ -118,16 +125,16 @@ function withOffset(offsets: number[], tile: number, delta: number): number[] {
 export type Refusal =
   | "no_tile" // nothing in that direction
   | "sink_player" // open water would not hold you
-  | "push_edge" // no tile behind the stove
-  | "push_blocked" // something else is behind the stove
+  | "push_edge" // no tile behind the object
+  | "push_blocked" // something else is behind the object
   | "push_thin" // thin ice is too weak for the heavy stove
-  | "push_water" // the stove would sink in open water
+  | "push_water" // the object would sink in open water
   | "stone_full" // tried to take with a full stone
   | "stone_empty" // tried to give with an empty stone
   | "not_water" // land has no warmth to move
   | "take_min" // ice is already as thick as it gets
   | "give_max" // tile is already open water
-  | "melt_stove" // warming this tile would drop the stove
+  | "melt_object" // warming this tile would drop the object standing on it
   | "unstable"; // refused for a reason not listed above
 
 /** null if the action is allowed, otherwise the reason it is not. Agrees with `step` exactly. */
@@ -157,12 +164,12 @@ export function explainRefusal(level: Level, s: GameState, a: Action): Refusal |
       if (s.carried !== 1) return "stone_empty";
       if (level.tileKinds[target] !== "water") return "not_water";
       if (s.offsets[target]! >= 1) return "give_max";
-      return s.objects.some((o) => o.tile === target) ? "melt_stove" : "unstable";
+      return s.objects.some((o) => o.tile === target) ? "melt_object" : "unstable";
   }
 }
 
 export function isWon(level: Level, s: GameState): boolean {
-  return s.objects.some((o) => o.id === level.goalObject && o.tile === level.goalTile);
+  return level.goals.every((g) => s.objects.some((o) => o.id === g.object && o.tile === g.tile));
 }
 
 /** Every action that is currently allowed, with its result. */

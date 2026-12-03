@@ -112,17 +112,19 @@ export class BoardView {
     box.getCenter(this.center);
     this.extent = { x: box.max.x - box.min.x + 1.1 * SQRT3, z: box.max.z - box.min.z + 3 };
 
-    // goal marker: a flat ring on the goal tile
-    const goalPos = hexToWorld(level.coords[level.goalTile]!.q, level.coords[level.goalTile]!.r);
-    const goal = new THREE.Mesh(
-      new THREE.RingGeometry(0.5, 0.68, 6),
-      new THREE.MeshBasicMaterial({ color: COLORS.goal, side: THREE.DoubleSide }),
-    );
-    goal.rotation.x = -Math.PI / 2;
-    goal.rotation.z = Math.PI / 6;
-    goal.position.set(goalPos.x, assets.top("tile_land") + 0.015, goalPos.z);
-    this.goalPos.copy(goal.position);
-    this.scene.add(goal);
+    // goal markers: a flat ring on each goal tile
+    for (const g of level.goals) {
+      const gp = hexToWorld(level.coords[g.tile]!.q, level.coords[g.tile]!.r);
+      const goal = new THREE.Mesh(
+        new THREE.RingGeometry(0.5, 0.68, 6),
+        new THREE.MeshBasicMaterial({ color: COLORS.goal, side: THREE.DoubleSide }),
+      );
+      goal.rotation.x = -Math.PI / 2;
+      goal.rotation.z = Math.PI / 6;
+      goal.position.set(gp.x, assets.top("tile_land") + 0.015, gp.z);
+      if (this.goalPos.lengthSq() === 0) this.goalPos.copy(goal.position);
+      this.scene.add(goal);
+    }
 
     // hover ring
     this.hoverRing = new THREE.Mesh(
@@ -155,16 +157,21 @@ export class BoardView {
     this.scene.add(this.stoneLight);
     this.lastPlayerTile = level.initial.player;
 
-    // objects: a stove rides on a sled
+    // objects: a stove rides on a sled, a crate sits on the ice by itself
     for (const o of level.initial.objects) {
       const g = new THREE.Group();
-      g.add(assets.clone("sled"));
-      const stove = assets.clone("stove");
-      stove.position.y = assets.top("sled");
-      g.add(stove);
+      if (o.type === "crate") {
+        g.add(assets.clone("crate"));
+        this.addShadow(g, 0.42);
+      } else {
+        g.add(assets.clone("sled"));
+        const stove = assets.clone("stove");
+        stove.position.y = assets.top("sled");
+        g.add(stove);
+        this.addShadow(g, 0.62);
+      }
       this.scene.add(g);
       this.units.set(o.id, g);
-      this.addShadow(g, 0.62);
     }
 
     this.update(level.initial, true);

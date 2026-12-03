@@ -4,7 +4,8 @@ import type { Dir } from "./hex.ts";
 export type Season = "winter";
 
 export type TileKind = "land" | "water";
-export type ObjectType = "stove";
+/** A stove is heavy (needs thick ice). A crate is light (thin ice carries it too). */
+export type ObjectType = "stove" | "crate";
 
 /** Level file format (levels/*.json). */
 export interface LevelDef {
@@ -17,7 +18,9 @@ export interface LevelDef {
   player: { q: number; r: number };
   carried: 0 | 1;
   objects: { id: string; type: ObjectType; q: number; r: number }[];
-  goal: { object: string; q: number; r: number };
+  /** One goal: this object must end on this tile. Use `goals` when several objects must arrive. */
+  goal?: { object: string; q: number; r: number };
+  goals?: { object: string; q: number; r: number }[];
   /** Decoration only, drawn on a rock islet off the board. Never affects the rules. */
   scenery?: { asset: "cottage" | "pine" | "birch"; q: number; r: number }[];
 }
@@ -31,8 +34,8 @@ export interface Level {
   coords: { q: number; r: number }[];
   /** neighbors[tile][dir] is a tile index, or -1 when there is no tile. */
   neighbors: number[][];
-  goalObject: string;
-  goalTile: number;
+  /** Every object that must end on its tile, all at once, to win. */
+  goals: { object: string; tile: number }[];
   scenery: { asset: "cottage" | "pine" | "birch"; q: number; r: number }[];
   initial: GameState;
 }

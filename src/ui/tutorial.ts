@@ -112,9 +112,31 @@ export const LEVEL2_INTRO: TutorialStep[] = [
   },
 ];
 
+/** Level 3 brings in the crate: light, so thin ice carries it. */
+export const LEVEL3_INTRO: TutorialStep[] = [
+  {
+    title: "A light crate",
+    text: "Crates are light: thin ice carries them, but open water still sinks them. Push the crate to the gold ring and freeze only what you must.",
+    guides: [{ kind: "stove" }, { kind: "goal" }],
+    wait: { kind: "ack" },
+  },
+];
+
+/** Level 4 has two goals: each load needs its own ring. */
+export const LEVEL4_INTRO: TutorialStep[] = [
+  {
+    title: "Two loads, two rings",
+    text: "The stove and the crate each have a gold ring. The level is won only when both are on their rings. The stove still needs thick ice.",
+    guides: [{ kind: "stove" }, { kind: "goal" }],
+    wait: { kind: "ack" },
+  },
+];
+
 export function tutorialFor(levelId: string, input: Input = "touch"): TutorialStep[] | null {
   if (levelId === "level1") return input === "mouse" ? LEVEL1_TUTORIAL_MOUSE : LEVEL1_TUTORIAL;
   if (levelId === "level2") return LEVEL2_INTRO;
+  if (levelId === "level3") return LEVEL3_INTRO;
+  if (levelId === "level4") return LEVEL4_INTRO;
   return null;
 }
 

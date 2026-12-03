@@ -22,13 +22,14 @@ export type Walker = "player" | ObjectType;
 
 /**
  * What a tile carries:
- *   temperature <= -1  thick ice  -> player and heavy objects
- *   temperature == 0   thin ice   -> player only
+ *   temperature <= -1  thick ice  -> player and every object
+ *   temperature == 0   thin ice   -> player and light objects (crates), not the heavy stove
  *   temperature >= 1   open water -> nothing yet (boats come in milestone 5)
  */
 export function supports(level: Level, state: GameState, tile: number, who: Walker): boolean {
   if (level.tileKinds[tile] === "land") return true;
   const t = temperature(level, state, tile);
   if (who === "player") return t <= 0;
-  return t <= -1; // stove is heavy
+  if (who === "crate") return t <= 0; // a crate is light
+  return t <= -1; // the stove is heavy
 }

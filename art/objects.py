@@ -1,4 +1,4 @@
-"""Gameplay objects: stove, sled, warmstone. Run: /opt/bpy/bin/python art/objects.py
+"""Gameplay objects: stove, sled, warmstone, crate. Run: /opt/bpy/bin/python art/objects.py
 
 Front faces Blender -Y (towards the camera). `top` on the sled is the deck height the stove sits on.
 """
@@ -55,6 +55,28 @@ def sled():
     return export(b.finish({"top": deck}), "sled")
 
 
+def crate():
+    """A light wooden crate: thin ice carries it, unlike the iron stove."""
+    reset_scene()
+    b = Builder("crate", seed=24)
+    s, h = 0.50, 0.42
+    b.box((s, s, h), (0, 0, h / 2 + 0.02), "wood")
+    # corner posts and top and bottom frames
+    for sx in (-1, 1):
+        for sy in (-1, 1):
+            b.box((0.07, 0.07, h + 0.04), (sx * (s / 2), sy * (s / 2), (h + 0.04) / 2), "wood_dark")
+    for z in (0.045, h - 0.005):
+        b.box((s + 0.02, 0.05, 0.05), (0, -s / 2 - 0.005, z + 0.02), "wood_dark")
+        b.box((s + 0.02, 0.05, 0.05), (0, s / 2 + 0.005, z + 0.02), "wood_dark")
+        b.box((0.05, s + 0.02, 0.05), (-s / 2 - 0.005, 0, z + 0.02), "wood_dark")
+        b.box((0.05, s + 0.02, 0.05), (s / 2 + 0.005, 0, z + 0.02), "wood_dark")
+    # diagonal brace on the front, and a rope tied round the middle
+    b.box((0.60, 0.03, 0.05), (0, -s / 2 - 0.012, h / 2 + 0.02), "wood_dark", rot=(0, 0.75, 0))
+    b.box((s + 0.03, s + 0.03, 0.04), (0, 0, h / 2 + 0.02), "rope")
+    b.box((0.10, 0.03, 0.10), (0, -s / 2 - 0.03, h / 2 + 0.02), "rope")
+    return export(b.finish(), "crate")
+
+
 def warmstone():
     reset_scene()
     b = Builder("warmstone", seed=23)
@@ -67,3 +89,4 @@ if __name__ == "__main__":
     stove()
     sled()
     warmstone()
+    crate()

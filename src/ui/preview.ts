@@ -51,8 +51,8 @@ export function previewActions(level: Level, state: GameState, mode: Mode): Tile
 export function hintFor(level: Level, state: GameState, mode: Mode, input: Input = "touch"): string {
   if (previewActions(level, state, "walk").some((p) => p.kind === "push")) {
     return input === "mouse"
-      ? "The stove is next to you. Left-click it to push it one tile."
-      : "The stove is next to you. In Walk mode, walk into it to push it one tile.";
+      ? "A load is next to you. Left-click it to push it one tile."
+      : "A load is next to you. In Walk mode, walk into it to push it one tile.";
   }
   if (input === "mouse") {
     return state.carried === 1
@@ -66,5 +66,5 @@ export function hintFor(level: Level, state: GameState, mode: Mode, input: Input
   }
   return mode === "warmth"
     ? "Step 1 of 2: tap an ice or water tile next to you to take its warmth: it gets colder and freezes thicker. Then give the warmth to another tile."
-    : "Walk to the stove and push it. If ice is in the way: press Warmth, take warmth from it (step 1), then give that warmth to another tile (step 2).";
+    : "Walk to the stove or crate and push it. If ice is in the way: press Warmth, take warmth from it (step 1), then give that warmth to another tile (step 2).";
 }

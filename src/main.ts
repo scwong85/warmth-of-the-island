@@ -6,7 +6,7 @@ import { LEVEL_DEFS } from "./levels.ts";
 import { BoardView } from "./render/board.ts";
 import { loadAssets, type Assets } from "./render/assets.ts";
 import { interpretKey } from "./ui/keys.ts";
-import { REFUSAL_TEXT, SELF_TILE, TOO_FAR } from "./ui/messages.ts";
+import { refusalText, SELF_TILE, TOO_FAR } from "./ui/messages.ts";
 import { mouseAction, pointerAction, type Input, type Mode } from "./ui/pointer.ts";
 import { hintFor, previewActions, type TilePreview } from "./ui/preview.ts";
 import { Music } from "./ui/music.ts";
@@ -171,7 +171,7 @@ function refresh(): void {
     progress.complete(index, session.moves);
   }
   const hasNext = index + 1 < LEVELS.length;
-  $("win-title").textContent = hasNext ? "The stove is across!" : "Every stove is home!";
+  $("win-title").textContent = hasNext ? "Everything is across!" : "Every load is home!";
   const best = progress.best(index);
   const par = LEVEL_DEFS[index]?.par;
   $("win-moves").textContent =
@@ -272,7 +272,8 @@ function renderCoach(): void {
     $("coach-skip").style.display = last ? "none" : "";
   } else {
     $("coach-step").textContent = "Goal";
-    $("coach-title").textContent = "Push the stove onto the gold ring";
+    $("coach-title").textContent =
+      level.goals.length > 1 ? "Push each load onto its gold ring" : `Push the ${level.initial.objects[0]!.type} onto the gold ring`;
     $("coach-text").textContent = hintFor(level, session.state, mode, input);
     buttons.style.display = "none";
   }
@@ -320,7 +321,12 @@ function act(kind: "move" | "transfer", dir: Dir): void {
     if (!(w.kind === "action" && w.type === type && w.dir === dir)) return nudgeTutorial(tile);
   }
   const reason = explainRefusal(level, session.state, { type, dir });
-  if (reason) return refuse(tile, REFUSAL_TEXT[reason]);
+  if (reason) {
+    const target = level.neighbors[session.state.player]![dir];
+    // pushes and melts are both about the object standing on the target tile
+    const thing = session.state.objects.find((o) => o.tile === target)?.type ?? "stove";
+    return refuse(tile, refusalText(reason, thing));
+  }
   if (kind === "move") session.move(dir);
   else {
     session.transfer(dir);
@@ -481,6 +487,9 @@ function openLevel(i: number): void {
   bubble = null;
   winRecorded = false;
   bubbleEl.classList.remove("show");
+  const first = level.initial.objects[0]!.type;
+  tags.stove.textContent = first === "crate" ? "Crate" : "Stove";
+  tags.stove.classList.toggle("crate", first === "crate");
   for (const c of chips) c.el.remove();
   chips = [];
 

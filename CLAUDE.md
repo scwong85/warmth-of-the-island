@@ -17,6 +17,7 @@ Work one milestone at a time; stop and ask for approval at the end of each.
 
 ## Code rules
 - src/rules/ is pure TypeScript: no three.js or DOM imports. `step(level, state, action)` returns a new state or null; never mutate state.
+- Objects: `stove` (heavy: thick ice only) and `crate` (light: thin ice too). A level has `goal` or `goals` (one ring per object, all must be filled). Preset tile `offset`s must still sum to 0.
 - Warmth is conserved: all offsets plus the carried unit sum to 0. Tests check this on every level and on random play.
 - Levels are JSON in levels/ using hex axial coordinates. `loadLevel` rejects files that break the invariant.
 - src/render/ (three.js) and src/ui/ (input, session/undo) may use the DOM; they only read rules state through `Session`. Game logic that can be tested without a browser belongs in src/ui/session.ts or src/rules/.
