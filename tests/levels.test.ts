@@ -1,0 +1,71 @@
+import { describe, expect, it } from "vitest";
+import { readdirSync, readFileSync } from "node:fs";
+import { LEVEL_DEFS } from "../src/levels.ts";
+import { isWon, loadLevel, solve, step, totalWarmth, type LevelDef } from "../src/rules/index.ts";
+
+/** Shortest solution for each level. If a level edit changes this, check the level still teaches what it should. */
+const OPTIMAL: Record<string, number> = { level1: 15, level2: 24 };
+
+describe("every level", () => {
+  const files = readdirSync("levels").filter((f) => f.endsWith(".json"));
+
+  it("is registered in src/levels.ts and has a recorded optimum", () => {
+    const ids = files.map((f) => (JSON.parse(readFileSync(`levels/${f}`, "utf8")) as LevelDef).id).sort();
+    expect(LEVEL_DEFS.map((d) => d.id).sort()).toEqual(ids);
+    for (const id of ids) expect(OPTIMAL[id], `add ${id} to OPTIMAL`).toBeGreaterThan(0);
+  });
+
+  for (const def of LEVEL_DEFS) {
+    describe(def.id, () => {
+      const level = loadLevel(def);
+      const result = solve(level);
+
+      it("loads with warmth summing to zero and is not won at the start", () => {
+        expect(totalWarmth(level.initial)).toBe(0);
+        expect(isWon(level, level.initial)).toBe(false);
+      });
+
+      it(`has a shortest solution of ${OPTIMAL[def.id]} actions that replays to a win`, () => {
+        expect(result.truncated).toBe(false);
+        expect(result.solution).not.toBeNull();
+        expect(result.solution!.length).toBe(OPTIMAL[def.id]);
+        let s = level.initial;
+        for (const a of result.solution!) {
+          const n = step(level, s, a);
+          expect(n).not.toBeNull();
+          s = n!;
+          expect(totalWarmth(s)).toBe(0);
+        }
+        expect(isWon(level, s)).toBe(true);
+      });
+    });
+  }
+});
+
+describe("level 2 teaches reusing warmth", () => {
+  const def = LEVEL_DEFS.find((d) => d.id === "level2")!;
+
+  it("is unsolvable with one bay tile fewer, so every bay tile matters", () => {
+    for (const bay of [
+      { q: 1, r: 1 },
+      { q: 0, r: 2 },
+      { q: -1, r: 2 },
+    ]) {
+      const fewer: LevelDef = { ...def, tiles: def.tiles.filter((t) => !(t.q === bay.q && t.r === bay.r)) };
+      expect(solve(loadLevel(fewer)).solution, `without bay ${bay.q},${bay.r}`).toBeNull();
+    }
+  });
+
+  it("is won by freezing the far end of the route before the stove has moved (walk over thin ice to get there)", () => {
+    const level = loadLevel(def);
+    const far = level.coords.findIndex((c) => c.q === 4 && c.r === 1);
+    const start = level.initial.objects[0]!.tile;
+    let s = level.initial;
+    let early = false;
+    for (const a of solve(level).solution!) {
+      if (a.type === "take" && level.neighbors[s.player]![a.dir] === far && s.objects[0]!.tile === start) early = true;
+      s = step(level, s, a)!;
+    }
+    expect(early).toBe(true);
+  });
+});

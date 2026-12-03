@@ -2,7 +2,7 @@ import { DIRS, type Dir } from "../rules/hex.ts";
 import { explainRefusal, step, type Refusal } from "../rules/game.ts";
 import type { GameState, Level } from "../rules/types.ts";
 import { temperature } from "../rules/warmth.ts";
-import type { Mode } from "./pointer.ts";
+import type { Input, Mode } from "./pointer.ts";
 
 export type PreviewKind = "walk" | "push" | "take" | "give" | "blocked";
 
@@ -44,10 +44,20 @@ export function previewActions(level: Level, state: GameState, mode: Mode): Tile
   return out;
 }
 
-/** One line of advice for the current situation, shown when no tutorial is running. */
-export function hintFor(level: Level, state: GameState, mode: Mode): string {
+/**
+ * Advice for the current situation, shown when no tutorial is running.
+ * With a mouse there is no mode, so the advice names the buttons instead.
+ */
+export function hintFor(level: Level, state: GameState, mode: Mode, input: Input = "touch"): string {
   if (previewActions(level, state, "walk").some((p) => p.kind === "push")) {
-    return "The stove is next to you. In Walk mode, walk into it to push it one tile.";
+    return input === "mouse"
+      ? "The stove is next to you. Left-click it to push it one tile."
+      : "The stove is next to you. In Walk mode, walk into it to push it one tile.";
+  }
+  if (input === "mouse") {
+    return state.carried === 1
+      ? "Step 2 of 2: your warmstone is full. Right-click another tile next to you to give it the warmth: it gets warmer and melts."
+      : "Left-click to walk and push. To freeze ice: right-click a tile next to you to take its warmth (step 1), then right-click another tile to give it away (step 2).";
   }
   if (state.carried === 1) {
     return mode === "warmth"

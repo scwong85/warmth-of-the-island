@@ -17,3 +17,8 @@ Playtest feedback: players did not know who they control, what the goal is, what
 - Tapping your own tile says so instead of "too far". Take/give is spelled out as step 1 / step 2 in the stone line and hints.
 - Warmth animation: an orb flies from the tile to you on take and from you to the tile on give, with a "colder"/"warmer" label.
 - Music: generated loop (Am-F-C-G pad, music-box melody), ~58 s, off until first tap, mute button next to Tutorial, choice remembered.
+
+## Desktop controls and level 2
+- Mouse: left-click always walks or pushes, right-click always takes or gives. No Walk/Warmth switch on desktop; a legend replaces it and each neighbouring tile shows both actions (`L` and `R` badges). The mouse tutorial has no Warmth-button step. Touch keeps the switch.
+- Level 2 added, with a level arrows row in the info panel and a Next level button on the win card (see docs/levels.md).
+- The win card now appears 700 ms after the last move: on a phone it used to land under the finger and the tap pressed one of its buttons.

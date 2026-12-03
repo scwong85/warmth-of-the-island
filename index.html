@@ -33,7 +33,11 @@
 
       /* left column: info panel and the coach card (tutorial, hint, or the reason for a refusal) */
       #left { position: absolute; top: calc(10px + var(--safe-t)); left: calc(10px + var(--safe-l)); width: 226px; max-height: calc(100dvh - 20px - var(--safe-t)); display: flex; flex-direction: column; gap: 8px; }
-      #top h1 { margin: 0 0 2px; font-size: 15px; }
+      #lvl-nav { display: flex; align-items: center; gap: 4px; margin: -4px -6px 2px; }
+      #lvl-nav button { flex: none; width: 44px; padding: 0; font-size: 14px; }
+      #lvl-label { flex: 1; min-width: 0; text-align: center; line-height: 1.2; }
+      #lvl-label b { display: block; font-size: 14px; }
+      #lvl-label span { display: block; font-size: 11px; opacity: .8; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
       #top .sub { font-size: 13px; opacity: .85; }
       #stone { margin-top: 6px; font-size: 13px; display: flex; align-items: center; gap: 6px; }
       #stone b { flex: none; width: 12px; height: 12px; border-radius: 50%; background: #ccc; }
@@ -60,6 +64,18 @@
       #mode .seg.active { background: var(--ink); color: #fff; }
       #mode #mode-warmth.active.take { background: var(--cold); color: #fff; }
       #mode #mode-warmth.active.give { background: var(--warm); color: #3a2400; }
+      #mouse-help { padding: 8px 10px; display: flex; flex-direction: column; gap: 8px; font-size: 12px; line-height: 1.25; }
+      .mh { display: flex; align-items: center; gap: 8px; }
+      .mh .k { flex: none; }
+      body[data-input="mouse"] #mode { display: none; }
+      body[data-input="touch"] #mouse-help { display: none; }
+      .k { display: inline-block; font-style: normal; width: 20px; height: 20px; line-height: 20px; border-radius: 6px; background: var(--ink); color: #fff; font-weight: 800; font-size: 11px; text-align: center; }
+      .k.R { background: var(--cold); }
+      .chip .ln { display: flex; align-items: center; gap: 5px; white-space: nowrap; }
+      .chip .ln + .ln { margin-top: 3px; }
+      .chip .k { width: 16px; height: 16px; line-height: 16px; font-size: 10px; border-radius: 5px; }
+      .chip.combo { font-size: 11px; background: #fff; color: var(--ink); padding: 4px 8px; text-align: left; }
+      .chip.combo .k.R { background: var(--cold); }
       .guided { animation: glow 1s ease-in-out infinite; }
       @keyframes glow { 0%, 100% { box-shadow: 0 0 0 0 rgba(255, 201, 51, .9); } 50% { box-shadow: 0 0 0 8px rgba(255, 201, 51, 0); } }
 
@@ -102,6 +118,8 @@
       #win { text-align: center; }
 
       @media (max-height: 500px) {
+        #left { width: 200px; }
+        #controls { width: 116px; }
         .panel { padding: 8px 12px; }
         #top h1 { font-size: 14px; }
         #controls { gap: 6px; }
@@ -122,8 +140,12 @@
 
     <div id="left">
       <div id="top" class="panel">
-        <h1>Warmth of the Islands</h1>
-        <div class="sub"><span id="level-name"></span> · <span id="moves">0</span> moves</div>
+        <div id="lvl-nav">
+          <button id="lvl-prev" type="button" aria-label="Previous level">◀</button>
+          <div id="lvl-label"><b id="lvl-num">Level 1</b><span id="level-name"></span></div>
+          <button id="lvl-next" type="button" aria-label="Next level">▶</button>
+        </div>
+        <div class="sub"><span id="moves">0</span> moves</div>
         <div id="stone"><b></b><span id="stone-text">Warmstone empty</span></div>
       </div>
       <div id="coach" class="panel">
@@ -138,6 +160,10 @@
     </div>
 
     <div id="controls">
+      <div id="mouse-help" class="panel" aria-label="Mouse controls">
+        <div class="mh"><i class="k L">L</i><span><b>Left-click</b><br>walk or push</span></div>
+        <div class="mh"><i class="k R">R</i><span><b>Right-click</b><br><span id="mh-right">Take warmth</span></span></div>
+      </div>
       <div id="mode" role="group" aria-label="What a tap does">
         <button id="mode-walk" class="seg active" type="button">Walk<small>move and push</small></button>
         <button id="mode-warmth" class="seg take" type="button">Warmth<small id="warmth-sub">take</small></button>
@@ -153,11 +179,12 @@
     <div id="overlay"><div id="bubble"></div></div>
 
     <div id="win" class="card panel">
-      <h2>The stove is across!</h2>
+      <h2 id="win-title">The stove is across!</h2>
       <p>Done in <span id="win-moves">0</span> moves.</p>
       <div class="row">
         <button id="win-undo" type="button">Undo last move</button>
         <button id="win-restart" type="button">Play again</button>
+        <button id="win-next" type="button">Next level ▶</button>
       </div>
     </div>
 

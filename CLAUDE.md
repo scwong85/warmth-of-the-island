@@ -1,6 +1,6 @@
 # Warmth of the Islands
 
-Cozy Nordic hex puzzle game in the browser. Design: docs/design.md. Status: docs/m0-report.md, docs/m1-report.md, docs/m2-report.md. Playtest: docs/playtest.md. UX/tutorial: docs/m3-ux.md. Art: docs/m4-art.md. Backdrop brief: docs/background-brief.md.
+Cozy Nordic hex puzzle game in the browser. Design: docs/design.md. Status: docs/m0-report.md, docs/m1-report.md, docs/m2-report.md. Playtest: docs/playtest.md. UX/tutorial: docs/m3-ux.md. Levels: docs/levels.md. Art: docs/m4-art.md. Backdrop brief: docs/background-brief.md.
 Work one milestone at a time; stop and ask for approval at the end of each.
 
 ## Commands
@@ -24,7 +24,8 @@ Work one milestone at a time; stop and ask for approval at the end of each.
 
 ## UI rules
 - Landscape on phones; portrait shows a rotate prompt. Touch targets are at least 44px. Keep the board clear of the HUD panels (`fitBoard` in src/main.ts); the browser check fails if a tile is covered.
-- Touch has a Walk/Warmth segmented control; desktop keeps right-click and Shift+key.
+- Touch has a Walk/Warmth segmented control. A mouse has no mode: left-click always walks or pushes, right-click always takes or gives (`mouseAction` in src/ui/pointer.ts); Shift+key also transfers. The UI follows the last pointer type (`body[data-input]`).
+- Adding a level: put `levels/levelN.json`, register it in `src/levels.ts`, add its shortest solution length to `OPTIMAL` in tests/levels.test.ts, and add a note in docs/levels.md. The win card must not appear under the finger on the last tap (it is delayed 700 ms).
 - Every refusal must say why (`explainRefusal` + `src/ui/messages.ts`); never show a bare "can't do that". Tutorial steps live in `src/ui/tutorial.ts` and are tested.
 
 ## Art conventions

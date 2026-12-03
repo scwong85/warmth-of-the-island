@@ -96,7 +96,7 @@ describe("interpretKey", () => {
   });
 });
 
-import { pointerAction, toggleMode } from "../src/ui/pointer.ts";
+import { mouseAction, pointerAction, toggleMode } from "../src/ui/pointer.ts";
 
 describe("pointerAction", () => {
   it("left click or tap follows the mode", () => {
@@ -113,5 +113,13 @@ describe("pointerAction", () => {
   it("toggles between the two modes", () => {
     expect(toggleMode("walk")).toBe("warmth");
     expect(toggleMode("warmth")).toBe("walk");
+  });
+});
+
+describe("mouseAction", () => {
+  it("left click walks or pushes and right click takes or gives, with no mode involved", () => {
+    expect(mouseAction(0)).toBe("move");
+    expect(mouseAction(2)).toBe("transfer");
+    expect(mouseAction(1)).toBeNull();
   });
 });

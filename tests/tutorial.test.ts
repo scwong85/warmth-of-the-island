@@ -4,7 +4,7 @@ import { loadLevel, solve, type LevelDef } from "../src/rules/index.ts";
 import { REFUSAL_TEXT } from "../src/ui/messages.ts";
 import { hintFor, previewActions } from "../src/ui/preview.ts";
 import { Session } from "../src/ui/session.ts";
-import { LEVEL1_TUTORIAL, Tutorial, tutorialFor } from "../src/ui/tutorial.ts";
+import { LEVEL1_TUTORIAL, LEVEL1_TUTORIAL_MOUSE, LEVEL2_INTRO, Tutorial, tutorialFor } from "../src/ui/tutorial.ts";
 
 const level = loadLevel(level1Def as LevelDef);
 
@@ -48,11 +48,13 @@ describe("tutorial script", () => {
   });
 
   it("has short text that fits the side card, and a tutorial only for known levels", () => {
-    for (const s of LEVEL1_TUTORIAL) {
+    for (const s of [...LEVEL1_TUTORIAL, ...LEVEL1_TUTORIAL_MOUSE, ...LEVEL2_INTRO]) {
       expect(s.title.length).toBeLessThanOrEqual(24);
       expect(s.text.length).toBeLessThanOrEqual(190);
     }
     expect(tutorialFor("level1")).toBe(LEVEL1_TUTORIAL);
+    expect(tutorialFor("level1", "mouse")).toBe(LEVEL1_TUTORIAL_MOUSE);
+    expect(tutorialFor("level2")).toBe(LEVEL2_INTRO);
     expect(tutorialFor("nope")).toBeNull();
   });
 });
@@ -110,5 +112,32 @@ describe("previewActions", () => {
     t.move(2); // west of the stove, thick ice behind it
     expect(previewActions(level, t.state, "walk").find((x) => x.dir === 0)!.kind).toBe("push");
     expect(hintFor(level, t.state, "walk")).toMatch(/push/);
+  });
+});
+
+describe("mouse tutorial", () => {
+  it("has no Warmth-button step, is playable, and says click instead of tap", () => {
+    expect(LEVEL1_TUTORIAL_MOUSE.some((s) => s.wait.kind === "mode")).toBe(false);
+    const session = new Session(level);
+    const t = new Tutorial(LEVEL1_TUTORIAL_MOUSE);
+    let guard = 0;
+    while (!t.done && guard++ < 50) {
+      const w = t.step.wait;
+      if (w.kind === "ack") t.onNext();
+      else if (w.kind === "action") {
+        expect(w.type === "move" ? session.move(w.dir) : session.transfer(w.dir)).toBe(true);
+        t.onAction(w.type, w.dir);
+      }
+    }
+    expect(t.done).toBe(true);
+    expect(session.moves).toBe(3);
+    for (const s of LEVEL1_TUTORIAL_MOUSE) expect(s.text).not.toMatch(/\bTap\b|\btap\b|Press Warmth/);
+  });
+
+  it("gives mouse hints that name the buttons", () => {
+    expect(hintFor(level, level.initial, "walk", "mouse")).toMatch(/Left-click.*right-click/); // the stove cannot be pushed north, so general advice
+    const full = new Session(level);
+    full.transfer(1); // take from the strait: the stone is now full
+    expect(hintFor(level, full.state, "walk", "mouse")).toMatch(/Right-click another tile/);
   });
 });

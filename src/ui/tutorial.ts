@@ -1,5 +1,5 @@
 import type { Dir } from "../rules/hex.ts";
-import type { Mode } from "./pointer.ts";
+import type { Input, Mode } from "./pointer.ts";
 
 /** What a step points at. Tile guides are a direction from where the keeper stands. */
 export type Guide =
@@ -77,8 +77,45 @@ export const LEVEL1_TUTORIAL: TutorialStep[] = [
   },
 ];
 
-export function tutorialFor(levelId: string): TutorialStep[] | null {
-  return levelId === "level1" ? LEVEL1_TUTORIAL : null;
+/** Same lesson for a mouse: no Warmth button, so clicks do the choosing. */
+export const LEVEL1_TUTORIAL_MOUSE: TutorialStep[] = LEVEL1_TUTORIAL.filter((s) => s.wait.kind !== "mode").map((s) => {
+  switch (s.title) {
+    case "Walk":
+      return { ...s, text: "To move, left-click a tile next to you. Left-click the glowing tile to step onto the thin ice." };
+    case "Take warmth":
+      return {
+        ...s,
+        text: "You carry a warmstone. Right-click the glowing tile to take its warmth. A colder tile freezes into thick ice that can carry the stove.",
+      };
+    case "Give warmth":
+      return {
+        ...s,
+        text: "Your stone is full. Right-click the glowing tile to give the warmth away. It melts into water. Warmth is only moved, never made.",
+      };
+    case "Your turn":
+      return {
+        ...s,
+        text: "Freeze the other two strait tiles the same way: right-click to take warmth from each, then to give it to the water. Left-click the stove to push it across. Undo is always there.",
+      };
+    default:
+      return s;
+  }
+});
+
+/** Level 2 has no new controls, only a new idea, so it gets one short note. */
+export const LEVEL2_INTRO: TutorialStep[] = [
+  {
+    title: "A longer crossing",
+    text: "The stove must turn the corner at the pier. You will not have enough warmth to freeze every tile at once, so plan where it goes. Thin ice holds you, so you can walk ahead.",
+    guides: [{ kind: "stove" }, { kind: "goal" }],
+    wait: { kind: "ack" },
+  },
+];
+
+export function tutorialFor(levelId: string, input: Input = "touch"): TutorialStep[] | null {
+  if (levelId === "level1") return input === "mouse" ? LEVEL1_TUTORIAL_MOUSE : LEVEL1_TUTORIAL;
+  if (levelId === "level2") return LEVEL2_INTRO;
+  return null;
 }
 
 /** Progress through a list of steps. Pure, so it can be tested without a browser. */
