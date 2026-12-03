@@ -8,6 +8,7 @@ import { interpretKey } from "./ui/keys.ts";
 import { REFUSAL_TEXT, SELF_TILE, TOO_FAR } from "./ui/messages.ts";
 import { pointerAction, type Mode } from "./ui/pointer.ts";
 import { hintFor, previewActions, type TilePreview } from "./ui/preview.ts";
+import { Music } from "./ui/music.ts";
 import { Session } from "./ui/session.ts";
 import { Tutorial, tutorialFor } from "./ui/tutorial.ts";
 
@@ -43,6 +44,22 @@ document.getElementById("app")!.style.backgroundImage = `url(${import.meta.env.B
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 const overlay = $("overlay");
 const bubbleEl = $("bubble");
+
+const music = new Music(`${import.meta.env.BASE_URL}assets/music_winter.mp3`);
+function paintMusic(): void {
+  const b = $("music");
+  b.textContent = music.on ? "♪" : "♪̸";
+  b.style.opacity = music.on ? "1" : "0.55";
+  b.setAttribute("aria-pressed", String(music.on));
+  b.title = music.on ? "Music on" : "Music off";
+}
+paintMusic();
+window.addEventListener("pointerdown", () => music.unlock());
+window.addEventListener("keydown", () => music.unlock());
+$("music").addEventListener("click", () => {
+  music.toggle();
+  paintMusic();
+});
 
 let mode: Mode = "walk";
 let tutorial: Tutorial | null = null;
@@ -237,13 +254,59 @@ function act(kind: "move" | "transfer", dir: Dir): void {
   const reason = explainRefusal(level, session.state, { type, dir });
   if (reason) return refuse(tile, REFUSAL_TEXT[reason]);
   if (kind === "move") session.move(dir);
-  else session.transfer(dir);
+  else {
+    session.transfer(dir);
+    warmthFx(type as "take" | "give", tile);
+  }
   notice = null;
   bubble = null;
   bubbleEl.classList.remove("show");
   if (inTutorial()) tutorial!.onAction(type, dir);
   if (tutorial?.done) return endTutorial(false);
   refresh();
+}
+
+/** Show warmth moving: an orb flies from the tile to you on take, and from you to the tile on give. */
+function warmthFx(type: "take" | "give", tile: number): void {
+  const me = view.tileToClient(session.state.player);
+  const there = view.tileToClient(tile);
+  const [from, to] = type === "take" ? [there, me] : [me, there];
+  const orb = document.createElement("div");
+  orb.className = "orb";
+  orb.style.left = `${from.x}px`;
+  orb.style.top = `${from.y - 10}px`;
+  overlay.appendChild(orb);
+  const dx = to.x - from.x;
+  const dy = to.y - from.y;
+  const fly = orb.animate(
+    [
+      { transform: "translate(0,0) scale(.6)", opacity: 0.2 },
+      { transform: "translate(0,-14px) scale(1.2)", opacity: 1, offset: 0.2 },
+      { transform: `translate(${dx}px,${dy}px) scale(1)`, opacity: 1, offset: 0.85 },
+      { transform: `translate(${dx}px,${dy}px) scale(.3)`, opacity: 0 },
+    ],
+    { duration: 800, easing: "ease-in-out" },
+  );
+  fly.onfinish = () => orb.remove();
+  const label = document.createElement("div");
+  label.className = `fx ${type === "take" ? "cold" : "hot"}`;
+  label.textContent = type === "take" ? "colder" : "warmer";
+  label.style.left = `${there.x}px`;
+  label.style.top = `${there.y - 4}px`;
+  overlay.appendChild(label);
+  const rise = label.animate(
+    [
+      { transform: "translate(-50%,-50%)", opacity: 0 },
+      { transform: "translate(-50%,-50%)", opacity: 1, offset: 0.25 },
+      { transform: "translate(-50%,-34px)", opacity: 0 },
+    ],
+    { duration: 1100, easing: "ease-out" },
+  );
+  rise.onfinish = () => label.remove();
+  const stone = $("stone");
+  stone.classList.remove("pop");
+  void stone.offsetWidth;
+  stone.classList.add("pop");
 }
 
 function setMode(next: Mode): void {

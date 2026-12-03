@@ -81,6 +81,15 @@
       .tag.goal { background: #f2c14e; color: #3a2a00; }
       .tag.guided { animation: tagbob .9s ease-in-out infinite; }
       @keyframes tagbob { 0%, 100% { transform: translate(-50%, -100%); } 50% { transform: translate(-50%, calc(-100% - 5px)); } }
+      .orb { position: absolute; width: 22px; height: 22px; margin: -11px 0 0 -11px; border-radius: 50%; background: radial-gradient(circle, #fff6c8 0%, #ffb23a 55%, rgba(255,140,40,0) 72%); box-shadow: 0 0 14px 6px rgba(255,170,60,.7); }
+      .fx { position: absolute; transform: translate(-50%, -50%); font-size: 13px; font-weight: 800; text-shadow: 0 1px 3px rgba(0,0,0,.45); white-space: nowrap; }
+      .fx.cold { color: #bfe6ff; }
+      .fx.hot { color: #ffd98a; }
+      #stone.pop b { animation: pop .5s; }
+      @keyframes pop { 0% { transform: scale(1); } 40% { transform: scale(2.2); } 100% { transform: scale(1); } }
+      #music { flex: none; width: 44px; padding: 0; font-size: 20px; }
+      #tut-row { display: flex; gap: 6px; }
+      #tut-row #help-btn { flex: 1; padding: 6px 4px; }
       #bubble { position: absolute; transform: translate(-50%, -100%); max-width: 210px; background: var(--bad); color: #fff; padding: 6px 10px; border-radius: 10px; font-size: 13px; line-height: 1.3; box-shadow: 0 2px 8px rgba(0,0,0,.35); display: none; }
       #bubble.show { display: block; }
 
@@ -135,7 +144,10 @@
       </div>
       <button id="undo" type="button">Undo</button>
       <button id="restart" type="button">Restart</button>
-      <button id="help-btn" type="button">Tutorial</button>
+      <div id="tut-row">
+        <button id="help-btn" type="button">Tutorial</button>
+        <button id="music" type="button" aria-label="Music on or off">♪</button>
+      </div>
     </div>
 
     <div id="overlay"><div id="bubble"></div></div>

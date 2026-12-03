@@ -12,3 +12,8 @@ Playtest feedback: players did not know who they control, what the goal is, what
 
 ## Checks
 `npm test` (100 tests), `npm run typecheck`, `npm run screenshot` (updated: tutorial by taps on two phones, refusal bubble, chips). Screenshots: previews/m3-*.png.
+
+## Follow-ups
+- Tapping your own tile says so instead of "too far". Take/give is spelled out as step 1 / step 2 in the stone line and hints.
+- Warmth animation: an orb flies from the tile to you on take and from you to the tile on give, with a "colder"/"warmer" label.
+- Music: generated loop (Am-F-C-G pad, music-box melody), ~58 s, off until first tap, mute button next to Tutorial, choice remembered.

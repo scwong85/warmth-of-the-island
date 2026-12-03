@@ -89,6 +89,14 @@ async function desktop(browser, steps) {
   const ne = await at(() => window.__game.neighbor(1));
   await page.mouse.click(ne.x, ne.y, { button: "right" });
   check((await page.textContent("#stone-text")).includes("full"), "desktop: right-click should take warmth");
+  check((await page.locator(".orb").count()) > 0, "desktop: taking warmth should show the flying orb");
+  await page.waitForTimeout(250);
+  await page.screenshot({ path: path.join(OUT, "m3-orb.png") });
+  const mu = await page.locator("#music").boundingBox();
+  check(mu && mu.width >= 44 && mu.height >= 44, "desktop: music button too small");
+  await page.click("#music");
+  check((await page.getAttribute("#music", "aria-pressed")) === "false", "desktop: music button should mute");
+  await page.click("#music");
   const east = await at(() => window.__game.neighbor(0));
   await page.mouse.click(east.x, east.y);
   check((await movesOf(page)) === 2, "desktop: left-click should walk");
@@ -110,7 +118,7 @@ async function phone(browser, deviceName, steps, shot) {
   await page.screenshot({ path: path.join(OUT, `m3-${shot}-tutorial.png`) });
 
   // controls are big enough and on screen
-  for (const id of ["#mode-walk", "#mode-warmth", "#undo", "#restart", "#help-btn", "#coach-next", "#coach-skip"]) {
+  for (const id of ["#mode-walk", "#mode-warmth", "#undo", "#restart", "#help-btn", "#music", "#coach-next", "#coach-skip"]) {
     const b = await page.locator(id).boundingBox();
     check(b && b.height >= 44 && b.width >= 44, `${label}: ${id} is smaller than 44px`);
     check(b && b.x >= 0 && b.y >= 0 && b.x + b.width <= vp.width && b.y + b.height <= vp.height, `${label}: ${id} is off screen`);
