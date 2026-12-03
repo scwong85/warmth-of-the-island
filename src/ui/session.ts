@@ -1,0 +1,56 @@
+import { isWon, step } from "../rules/game.ts";
+import type { Dir } from "../rules/hex.ts";
+import type { GameState, Level } from "../rules/types.ts";
+
+/** One play-through of a level: current state plus an undo stack. No DOM, no rendering. */
+export class Session {
+  private stack: GameState[];
+
+  constructor(readonly level: Level) {
+    this.stack = [level.initial];
+  }
+
+  get state(): GameState {
+    return this.stack[this.stack.length - 1]!;
+  }
+
+  /** Number of actions taken, not counting undone ones. */
+  get moves(): number {
+    return this.stack.length - 1;
+  }
+
+  get won(): boolean {
+    return isWon(this.level, this.state);
+  }
+
+  /** Walk or push. False if the rules refuse, or the level is already won. */
+  move(dir: Dir): boolean {
+    return this.apply("move", dir);
+  }
+
+  /** Take warmth if the stone is empty, give it if full. */
+  transfer(dir: Dir): boolean {
+    return this.apply(this.state.carried === 0 ? "take" : "give", dir);
+  }
+
+  undo(): boolean {
+    if (this.stack.length <= 1) return false;
+    this.stack.pop();
+    return true;
+  }
+
+  /** Back to the start. False if already there. */
+  restart(): boolean {
+    if (this.stack.length <= 1) return false;
+    this.stack = [this.level.initial];
+    return true;
+  }
+
+  private apply(type: "move" | "take" | "give", dir: Dir): boolean {
+    if (this.won) return false;
+    const next = step(this.level, this.state, { type, dir });
+    if (!next) return false;
+    this.stack.push(next);
+    return true;
+  }
+}
