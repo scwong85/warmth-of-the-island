@@ -63,7 +63,12 @@ export class Progress {
   /** Highest level index the player may open. Level 1 is always open. */
   get unlocked(): number {
     const n = this.num(K.unlocked) ?? 0;
-    return Math.max(0, Math.min(Math.floor(n), this.levelIds.length - 1));
+    // Derived from finished levels too, so levels added later open for players who already beat the old last one.
+    let furthest = -1;
+    this.levelIds.forEach((_, i) => {
+      if (this.completed(i)) furthest = i;
+    });
+    return Math.max(0, Math.min(Math.floor(Math.max(n, furthest + 1)), this.levelIds.length - 1));
   }
 
   isUnlocked(index: number): boolean {

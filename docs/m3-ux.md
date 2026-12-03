@@ -31,3 +31,6 @@ Playtest feedback: players did not know who they control, what the goal is, what
 
 ## Stored-warmth glow
 When the keeper holds warmth they glow: a coloured aura round the body, a pool of light on the ground and a floating warmstone. The glow fades in on a take and out on a give. The colour and size follow the amount stored (1 amber, 2 orange, 3 white-hot, with that many stones circling the head), so levels with a bigger stone can show the level at a glance. Code: `BoardView.frame` in src/render/board.ts (`GLOW_COLORS`).
+
+## Install and offline
+The game is an installable web app (Chrome/Edge/Android: browser install option or Options > Install; iPhone/iPad: Share > Add to Home Screen). After one online visit it also runs offline. Progress is kept in localStorage as before. Unlocks are derived from finished levels, so levels added later open for players who already finished the previous last level.

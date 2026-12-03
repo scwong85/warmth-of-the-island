@@ -46,8 +46,19 @@ describe("Progress", () => {
     expect(p.completed(0)).toBe(true);
     expect(p.completed(1)).toBe(false);
     p.complete(2, 9); // last level: nothing after it to unlock
-    expect(p.unlocked).toBe(1);
+    expect(p.unlocked).toBe(2);
     expect(new Progress(store, ids).best(0)).toBe(15); // survives a reload
+  });
+
+  it("opens a level added after the player finished what used to be the last one", () => {
+    const store = memoryStore();
+    const old = new Progress(store, ["a", "b", "c"]);
+    old.complete(0, 5);
+    old.complete(1, 5);
+    old.complete(2, 5); // the old last level
+    const updated = new Progress(store, ["a", "b", "c", "d", "e"]);
+    expect(updated.isUnlocked(3)).toBe(true);
+    expect(updated.isUnlocked(4)).toBe(false);
   });
 
   it("never unlocks past the last level and ignores nonsense in storage", () => {

@@ -719,6 +719,43 @@ $("menu-back").addEventListener("click", () => showScreen("splash"));
 $("btn-menu").addEventListener("click", showMenu);
 $("win-menu").addEventListener("click", showMenu);
 
+// ---------------------------------------------------------------- installable app (PWA)
+interface InstallPrompt extends Event {
+  prompt(): Promise<void>;
+  userChoice: Promise<{ outcome: string }>;
+}
+let installPrompt: InstallPrompt | null = null;
+window.addEventListener("beforeinstallprompt", (e) => {
+  e.preventDefault(); // keep it for the Install button in the options
+  installPrompt = e as InstallPrompt;
+  $("opt-install-row").hidden = false;
+});
+window.addEventListener("appinstalled", () => {
+  installPrompt = null;
+  $("opt-install-row").hidden = true;
+});
+$("opt-install").addEventListener("click", async () => {
+  if (!installPrompt) return;
+  const p = installPrompt;
+  installPrompt = null;
+  $("opt-install-row").hidden = true;
+  await p.prompt();
+  await p.userChoice.catch(() => undefined);
+});
+
+// The service worker makes the game work offline. Not in dev or in the browser check (?test), so those stay predictable.
+if ("serviceWorker" in navigator && import.meta.env.PROD && !params.has("test")) {
+  navigator.serviceWorker
+    .register(`${import.meta.env.BASE_URL}sw.js`)
+    .then(() => navigator.serviceWorker.ready)
+    .then((reg) => {
+      // the first visit loaded everything before the worker took over: ask it to keep a copy of those files
+      const urls = performance.getEntriesByType("resource").map((r) => r.name);
+      reg.active?.postMessage({ type: "warm", urls: [...urls, new URL("assets/music_winter.mp3", location.href).href] });
+    })
+    .catch(() => undefined);
+}
+
 document.body.dataset.input = input;
 ready.value = true;
 if (direct) openLevel(requested - 1);
