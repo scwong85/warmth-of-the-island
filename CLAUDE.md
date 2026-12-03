@@ -6,8 +6,8 @@ Work one milestone at a time; stop and ask for approval at the end of each.
 ## Commands
 - Tests: `npm test` (Vitest). Typecheck: `npm run typecheck`.
 - Run the game: `npm run dev` (Vite). Static build: `npm run build`.
-- Browser check: `npm run screenshot` plays level 1 headless with Playwright (desktop keyboard + mouse, and landscape phones by tapping only), asserts the UI, and writes previews/m2-*.png. The page exposes a `window.__game` test hook only with `?test` in the URL.
-- Deploy: .github/workflows/pages.yml builds and publishes to GitHub Pages on every push to `main` (needs Settings > Pages > Source: GitHub Actions).
+- Browser check: `npm run screenshot` builds the site, serves `dist/` under the same sub-path as GitHub Pages, and plays level 1 headless with Playwright (desktop keyboard + mouse, and landscape phones by tapping only), asserts the UI, and writes previews/m2-*.png. The page exposes a `window.__game` test hook only with `?test` in the URL.
+- Deploy: .github/workflows/pages.yml builds and publishes to GitHub Pages on every push to `main`. Required repo settings (the sandbox cannot change them): Settings > Pages > Source = GitHub Actions (NOT "Deploy from a branch", which serves the unbuilt source and gives a page whose buttons do nothing), and Settings > Environments > github-pages > Deployment branches must allow `main`. Failed deploy? Read the job annotations: `gh api repos/<owner>/<repo>/check-runs/<job id>/annotations`, then re-run with `gh api -X POST repos/<owner>/<repo>/actions/runs/<run id>/rerun-failed-jobs`.
 - Solve a level: `npm run solve -- levels/level1.json` (prints the shortest solution).
 - Regenerate all models: `/opt/bpy/bin/python art/build_all.py` (writes public/assets/*.glb). Review sheet: `/opt/bpy/bin/python art/lineup.py` (writes previews/art_set.png).
 - Set up Blender: `scripts/setup-art-env.sh` (installs bpy 4.5.13 into /opt/bpy).

@@ -8,6 +8,20 @@ import { interpretKey } from "./ui/keys.ts";
 import { pointerAction, toggleMode, type Mode } from "./ui/pointer.ts";
 import { Session } from "./ui/session.ts";
 
+/** Show a startup or runtime failure on screen, so a tester can report it from a phone. */
+function showFatal(text: string): void {
+  let el = document.getElementById("loading");
+  if (!el) {
+    el = document.createElement("div");
+    el.id = "loading";
+    document.body.appendChild(el);
+  }
+  el.textContent = text;
+  el.classList.add("error");
+}
+window.addEventListener("error", (e) => showFatal(`Something went wrong: ${e.message}`));
+window.addEventListener("unhandledrejection", (e) => showFatal(`Something went wrong: ${String(e.reason)}`));
+
 const level = loadLevel(level1Def as LevelDef);
 const session = new Session(level);
 const canvas = document.getElementById("board") as HTMLCanvasElement;
@@ -17,7 +31,7 @@ try {
   view = new BoardView(canvas, level, await loadAssets());
   loading.remove();
 } catch (err) {
-  loading.textContent = "Could not load the game models. Please reload the page.";
+  showFatal(`Could not start the game (${err instanceof Error ? err.message : String(err)}). Try reloading the page.`);
   throw err;
 }
 let mode: Mode = "walk";

@@ -2,12 +2,16 @@
 // (keyboard + mouse) and on landscape phones (taps only), asserts the UI, and writes
 // screenshots to previews/. Usage: npm run screenshot
 const { chromium, devices } = require("playwright");
-const { spawn, execSync } = require("node:child_process");
+const { execSync } = require("node:child_process");
+const http = require("node:http");
+const fs = require("node:fs");
 const path = require("node:path");
 
 const ROOT = path.join(__dirname, "..");
 const PORT = 5199;
-const URL = `http://localhost:${PORT}/?test`;
+// Same sub-path as GitHub Pages (https://<user>.github.io/<repo>/), so a wrong base path shows up here.
+const SUBPATH = "/warmth-of-the-island/";
+const PAGE_URL = `http://localhost:${PORT}${SUBPATH}?test`;
 const OUT = path.join(ROOT, "previews");
 const LETTER = { 0: "d", 1: "e", 2: "q", 3: "a", 4: "z", 5: "c" };
 const problems = [];
@@ -22,8 +26,9 @@ async function open(browser, contextOptions, label) {
   const context = await browser.newContext(contextOptions);
   const page = await context.newPage();
   page.on("console", (m) => { if (m.type() === "error") problems.push(`${label} console: ${m.text()}`); });
+  page.on("response", (r) => { if (r.status() >= 400) problems.push(`${label} HTTP ${r.status()}: ${r.url()}`); });
   page.on("pageerror", (e) => problems.push(`${label} pageerror: ${e.message}`));
-  await page.goto(URL);
+  await page.goto(PAGE_URL);
   await page.waitForFunction(() => window.__game, null, { timeout: 30000 });
   await page.waitForTimeout(800);
   return { context, page };
@@ -142,12 +147,26 @@ async function portrait(browser) {
   await context.close();
 }
 
-async function main() {
-  const server = spawn(process.execPath, [path.join(ROOT, "node_modules", "vite", "bin", "vite.js"), "--port", String(PORT), "--strictPort"], { cwd: ROOT, stdio: "pipe" });
-  await new Promise((resolve, reject) => {
-    const t = setTimeout(() => reject(new Error("vite did not start")), 30000);
-    server.stdout.on("data", (d) => { if (String(d).includes("Local")) { clearTimeout(t); resolve(); } });
+const TYPES = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".glb": "model/gltf-binary", ".json": "application/json", ".png": "image/png" };
+
+/** Serve dist/ at SUBPATH only, like GitHub Pages does. Anything else is a 404. */
+function serveDist() {
+  const dist = path.join(ROOT, "dist");
+  const server = http.createServer((req, res) => {
+    const url = new URL(req.url, "http://x");
+    if (!url.pathname.startsWith(SUBPATH)) { res.writeHead(404).end("not found"); return; }
+    let rel = decodeURIComponent(url.pathname.slice(SUBPATH.length)) || "index.html";
+    const file = path.join(dist, rel);
+    if (!file.startsWith(dist) || !fs.existsSync(file) || fs.statSync(file).isDirectory()) { res.writeHead(404).end("not found"); return; }
+    res.writeHead(200, { "content-type": TYPES[path.extname(file)] || "application/octet-stream" });
+    fs.createReadStream(file).pipe(res);
   });
+  return new Promise((resolve) => server.listen(PORT, () => resolve(server)));
+}
+
+async function main() {
+  execSync("npm run -s build", { cwd: ROOT, stdio: "pipe" }); // test what gets deployed, not the dev server
+  const server = await serveDist();
   const browser = await chromium.launch({ args: ["--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist"] });
   try {
     const steps = solution();
@@ -157,15 +176,13 @@ async function main() {
     await portrait(browser);
   } finally {
     await browser.close();
-    server.kill();
-    server.stdout.destroy();
-    server.stderr.destroy();
+    server.close();
   }
   if (problems.length) {
     console.error("PROBLEMS:\n" + problems.join("\n"));
     process.exit(1);
   }
-  console.log("ok: desktop keyboard+mouse and landscape-phone tap playthroughs pass. Screenshots in previews/");
+  console.log("ok: production build, served under the Pages sub-path: desktop keyboard+mouse and landscape-phone tap playthroughs pass. Screenshots in previews/");
 }
 
 main().then(() => process.exit(0)).catch((e) => { console.error(e); process.exit(1); });
