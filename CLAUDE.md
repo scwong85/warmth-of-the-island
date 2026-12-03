@@ -1,6 +1,6 @@
 # Warmth of the Islands
 
-Cozy Nordic hex puzzle game in the browser. Design: docs/design.md. Status: docs/m0-report.md, docs/m1-report.md, docs/m2-report.md. Playtest: docs/playtest.md.
+Cozy Nordic hex puzzle game in the browser. Design: docs/design.md. Status: docs/m0-report.md, docs/m1-report.md, docs/m2-report.md. Playtest: docs/playtest.md. Art: docs/m4-art.md. Backdrop brief: docs/background-brief.md.
 Work one milestone at a time; stop and ask for approval at the end of each.
 
 ## Commands
@@ -9,8 +9,9 @@ Work one milestone at a time; stop and ask for approval at the end of each.
 - Browser check: `npm run screenshot` plays level 1 headless with Playwright (desktop keyboard + mouse, and landscape phones by tapping only), asserts the UI, and writes previews/m2-*.png. The page exposes a `window.__game` test hook only with `?test` in the URL.
 - Deploy: .github/workflows/pages.yml builds and publishes to GitHub Pages on every push to `main` (needs Settings > Pages > Source: GitHub Actions).
 - Solve a level: `npm run solve -- levels/level1.json` (prints the shortest solution).
+- Regenerate all models: `/opt/bpy/bin/python art/build_all.py` (writes public/assets/*.glb). Review sheet: `/opt/bpy/bin/python art/lineup.py` (writes previews/art_set.png).
 - Set up Blender: `scripts/setup-art-env.sh` (installs bpy 4.5.13 into /opt/bpy).
-- Export an asset: `/opt/bpy/bin/python art/<script>.py`
+- Export one family: `/opt/bpy/bin/python art/<tiles|objects|characters|buildings|nature>.py`
 - Render a preview: `/opt/bpy/bin/python art/render_preview.py <in.glb> <out.png>`
 
 ## Code rules
@@ -30,3 +31,6 @@ Work one milestone at a time; stop and ask for approval at the end of each.
 - Flat colour materials with fixed names, no image textures. Fixed random seeds.
 - Triangle budgets: tile 200, prop 500, building 1,500.
 - Previews use Cycles on CPU with the Standard view transform.
+- Shared helpers and the colour palette are in art/common.py and art/palette.json. Materials must use palette names; `tests/assets.test.ts` checks budgets, names, pivots and `top` heights from the GLB files in `npm test`.
+- The front of a model faces Blender -Y (glTF +Z, towards the camera). Tiles and the sled carry a custom property `top`: the surface height things stand on. The game reads it, so never hard-code tile heights.
+- Branches: `main` is what GitHub Pages serves and what playtesters see. Do art and feature work on the dev branch and merge to `main` only when the user says so.

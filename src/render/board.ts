@@ -1,23 +1,18 @@
 import * as THREE from "three";
 import type { GameState, Level } from "../rules/types.ts";
 import { temperature } from "../rules/warmth.ts";
+import type { AssetName } from "./asset-names.ts";
+import type { Assets } from "./assets.ts";
 
-/** Grey-box look: plain solids, colour and height show what a tile carries. */
 const COLORS = {
-  background: 0xdfe8ee,
-  land: 0x8a8f86,
-  thickIce: 0xe8f6ff,
-  thinIce: 0x9ccfe6,
-  water: 0x2f6c9a,
-  player: 0xe07a3f,
-  stove: 0x2b2b2b,
-  warmth: 0xffb347,
   goal: 0xf2c14e,
   hover: 0xffffff,
+  warmth: 0xffb347,
 };
 
-const TILE_RADIUS = 0.96; // corner radius; spacing is sqrt(3), so a thin gap remains
+const TILE_SCALE = 0.96; // model corner radius is 1 m; a thin gap shows between tiles
 const SQRT3 = Math.sqrt(3);
+const WATER_LOOKS: AssetName[] = ["tile_water", "tile_ice_thin", "tile_ice_thick"];
 
 /** Pointy-top axial -> world. Screen right is +x, screen down is +z. */
 export function hexToWorld(q: number, r: number): THREE.Vector3 {
@@ -25,10 +20,19 @@ export function hexToWorld(q: number, r: number): THREE.Vector3 {
 }
 
 interface TileView {
-  mesh: THREE.Mesh;
-  material: THREE.MeshLambertMaterial;
-  height: number;
-  color: THREE.Color;
+  group: THREE.Group;
+  looks: Map<AssetName, THREE.Object3D>;
+  shown: AssetName;
+  pop: number;
+}
+
+/** What a tile should look like in a given state. Land never changes. */
+function lookFor(level: Level, state: GameState, tile: number): AssetName {
+  if (level.tileKinds[tile] === "land") return "tile_land";
+  const t = temperature(level, state, tile);
+  if (t <= -1) return "tile_ice_thick";
+  if (t === 0) return "tile_ice_thin";
+  return "tile_water";
 }
 
 export class BoardView {
@@ -37,48 +41,72 @@ export class BoardView {
   private camera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0.1, 100);
   private raycaster = new THREE.Raycaster();
   private tiles: TileView[] = [];
-  private player: THREE.Mesh;
-  private warmthOrb: THREE.Mesh;
-  private objectMeshes = new Map<string, THREE.Mesh>();
+  private tops: number[] = [];
+  private keeper: THREE.Object3D;
+  private keeperYaw = 0;
+  private keeperYawTarget = 0;
+  private lastPlayerTile: number;
+  private stone: THREE.Object3D;
+  private stoneLight: THREE.PointLight;
+  private units = new Map<string, THREE.Object3D>();
+  private shadows = new Map<THREE.Object3D, THREE.Mesh>();
   private hoverRing: THREE.Mesh;
   private center = new THREE.Vector3();
   private extent = { x: 1, z: 1 };
   private targets = {
     player: new THREE.Vector3(),
-    objects: new Map<string, THREE.Vector3>(),
-    tileHeights: [] as number[],
-    tileColors: [] as THREE.Color[],
+    units: new Map<string, THREE.Vector3>(),
   };
   private insets = { left: 0, right: 0, top: 0, bottom: 0 };
   private raf = 0;
   private last = performance.now();
+  private time = 0;
 
-  constructor(private canvas: HTMLCanvasElement, private level: Level) {
-    this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
+  constructor(private canvas: HTMLCanvasElement, private level: Level, private assets: Assets) {
+    this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true }); // transparent: the page behind it is the backdrop
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
-    this.scene.background = new THREE.Color(COLORS.background);
 
-    this.scene.add(new THREE.AmbientLight(0xffffff, 1.4));
-    const sun = new THREE.DirectionalLight(0xffffff, 2.2);
+    this.scene.add(new THREE.HemisphereLight(0xffffff, 0xaab6c4, 1.5));
+    const sun = new THREE.DirectionalLight(0xffffff, 1.9);
     sun.position.set(-4, 10, 5);
     this.scene.add(sun);
 
-    // tiles
-    const geo = new THREE.CylinderGeometry(TILE_RADIUS, TILE_RADIUS, 1, 6);
-    geo.translate(0, 0.5, 0); // base at y = 0, unit height; scaled per tile
-    level.coords.forEach((c) => {
-      const material = new THREE.MeshLambertMaterial({ color: COLORS.land });
-      const mesh = new THREE.Mesh(geo, material);
-      mesh.position.copy(hexToWorld(c.q, c.r));
-      this.scene.add(mesh);
-      this.tiles.push({ mesh, material, height: 0.4, color: new THREE.Color(COLORS.land) });
+    // tiles: land is fixed, water tiles hold all three looks and show one
+    level.coords.forEach((c, i) => {
+      const group = new THREE.Group();
+      group.position.copy(hexToWorld(c.q, c.r));
+      group.scale.set(TILE_SCALE, 1, TILE_SCALE);
+      group.userData.tile = i;
+      const names: AssetName[] = level.tileKinds[i] === "land" ? ["tile_land"] : WATER_LOOKS;
+      const looks = new Map<AssetName, THREE.Object3D>();
+      for (const n of names) {
+        const m = assets.clone(n);
+        m.visible = false;
+        group.add(m);
+        looks.set(n, m);
+      }
+      this.scene.add(group);
+      this.tiles.push({ group, looks, shown: names[0]!, pop: 0 });
     });
 
-    // layout bounds for the camera
+    // scenery on rock islets just off the board
+    for (const sc of level.scenery) {
+      const p = hexToWorld(sc.q, sc.r);
+      const rock = assets.clone("tile_rock");
+      rock.position.copy(p);
+      rock.scale.set(TILE_SCALE, 1, TILE_SCALE);
+      this.scene.add(rock);
+      const item = assets.clone(sc.asset);
+      item.position.set(p.x, assets.top("tile_rock"), p.z);
+      this.scene.add(item);
+    }
+
+    // bounds for the camera: the board and its scenery
     const box = new THREE.Box3();
     level.coords.forEach((c) => box.expandByPoint(hexToWorld(c.q, c.r)));
+    level.scenery.forEach((c) => box.expandByPoint(hexToWorld(c.q, c.r)));
     box.getCenter(this.center);
-    this.extent = { x: box.max.x - box.min.x + 1.5 * SQRT3, z: box.max.z - box.min.z + 3 };
+    this.extent = { x: box.max.x - box.min.x + 1.1 * SQRT3, z: box.max.z - box.min.z + 3 };
 
     // goal marker: a flat ring on the goal tile
     const goalPos = hexToWorld(level.coords[level.goalTile]!.q, level.coords[level.goalTile]!.r);
@@ -88,7 +116,7 @@ export class BoardView {
     );
     goal.rotation.x = -Math.PI / 2;
     goal.rotation.z = Math.PI / 6;
-    goal.position.set(goalPos.x, 0.43, goalPos.z);
+    goal.position.set(goalPos.x, assets.top("tile_land") + 0.015, goalPos.z);
     this.scene.add(goal);
 
     // hover ring
@@ -101,26 +129,27 @@ export class BoardView {
     this.hoverRing.visible = false;
     this.scene.add(this.hoverRing);
 
-    // player and warmth orb
-    this.player = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.24, 0.3, 0.7, 16),
-      new THREE.MeshLambertMaterial({ color: COLORS.player }),
-    );
-    this.scene.add(this.player);
-    this.warmthOrb = new THREE.Mesh(
-      new THREE.SphereGeometry(0.16, 16, 12),
-      new THREE.MeshBasicMaterial({ color: COLORS.warmth }),
-    );
-    this.scene.add(this.warmthOrb);
+    // the keeper, and the warmstone that floats above them when carried
+    this.keeper = assets.clone("keeper");
+    this.scene.add(this.keeper);
+    this.addShadow(this.keeper, 0.32);
+    this.stone = assets.clone("warmstone");
+    this.stone.scale.setScalar(1.15);
+    this.scene.add(this.stone);
+    this.stoneLight = new THREE.PointLight(COLORS.warmth, 3, 3.2, 1.5);
+    this.scene.add(this.stoneLight);
+    this.lastPlayerTile = level.initial.player;
 
-    // objects (grey boxes)
+    // objects: a stove rides on a sled
     for (const o of level.initial.objects) {
-      const m = new THREE.Mesh(
-        new THREE.BoxGeometry(0.8, 0.7, 0.8),
-        new THREE.MeshLambertMaterial({ color: COLORS.stove }),
-      );
-      this.scene.add(m);
-      this.objectMeshes.set(o.id, m);
+      const g = new THREE.Group();
+      g.add(assets.clone("sled"));
+      const stove = assets.clone("stove");
+      stove.position.y = assets.top("sled");
+      g.add(stove);
+      this.scene.add(g);
+      this.units.set(o.id, g);
+      this.addShadow(g, 0.62);
     }
 
     this.update(level.initial, true);
@@ -129,52 +158,55 @@ export class BoardView {
     this.raf = requestAnimationFrame(this.frame);
   }
 
+  private addShadow(owner: THREE.Object3D, radius: number): void {
+    const s = new THREE.Mesh(
+      new THREE.CircleGeometry(radius, 20),
+      new THREE.MeshBasicMaterial({ color: 0x1c2a36, transparent: true, opacity: 0.2, depthWrite: false }),
+    );
+    s.rotation.x = -Math.PI / 2;
+    s.scale.set(1, 0.8, 1);
+    this.scene.add(s);
+    this.shadows.set(owner, s);
+  }
+
   /** Point the view at a new game state. Movement is animated; `snap` skips that. */
   update(state: GameState, snap = false): void {
     const L = this.level;
-    this.targets.tileHeights = [];
-    this.targets.tileColors = [];
     L.coords.forEach((_, i) => {
-      let h = 0.4;
-      let color = COLORS.land;
-      if (L.tileKinds[i] === "water") {
-        const t = temperature(L, state, i);
-        if (t <= -1) {
-          h = 0.4;
-          color = COLORS.thickIce;
-        } else if (t === 0) {
-          h = 0.2;
-          color = COLORS.thinIce;
-        } else {
-          h = 0.06;
-          color = COLORS.water;
-        }
+      const tile = this.tiles[i]!;
+      const look = lookFor(L, state, i);
+      if (look !== tile.shown || snap) {
+        for (const [n, m] of tile.looks) m.visible = n === look;
+        if (look !== tile.shown && !snap) tile.pop = 1; // little bounce when the ice changes
+        tile.shown = look;
       }
-      this.targets.tileHeights[i] = h;
-      this.targets.tileColors[i] = new THREE.Color(color);
+      this.tops[i] = this.assets.top(look);
     });
 
-    const top = (tile: number) => this.targets.tileHeights[tile]!;
-    const place = (tile: number, lift: number) => {
+    const place = (tile: number) => {
       const c = L.coords[tile]!;
       const p = hexToWorld(c.q, c.r);
-      p.y = top(tile) + lift;
+      p.y = this.tops[tile]!;
       return p;
     };
-    this.targets.player.copy(place(state.player, 0.35));
-    for (const o of state.objects) {
-      this.targets.objects.set(o.id, place(o.tile, 0.35));
+    this.targets.player.copy(place(state.player));
+    for (const o of state.objects) this.targets.units.set(o.id, place(o.tile));
+
+    if (state.player !== this.lastPlayerTile) {
+      const from = L.coords[this.lastPlayerTile]!;
+      const to = L.coords[state.player]!;
+      const a = hexToWorld(from.q, from.r);
+      const b = hexToWorld(to.q, to.r);
+      // the model faces +z (towards the camera); turn it towards where it is going
+      this.keeperYawTarget = Math.atan2(b.x - a.x, b.z - a.z);
+      this.lastPlayerTile = state.player;
     }
-    this.warmthOrb.visible = state.carried === 1;
+    this.stone.visible = state.carried === 1;
+    this.stoneLight.visible = state.carried === 1;
 
     if (snap) {
-      this.tiles.forEach((t, i) => {
-        t.height = this.targets.tileHeights[i]!;
-        t.color.copy(this.targets.tileColors[i]!);
-        this.applyTile(t);
-      });
-      this.player.position.copy(this.targets.player);
-      for (const [id, m] of this.objectMeshes) m.position.copy(this.targets.objects.get(id)!);
+      this.keeper.position.copy(this.targets.player);
+      for (const [id, u] of this.units) u.position.copy(this.targets.units.get(id)!);
     }
   }
 
@@ -186,8 +218,21 @@ export class BoardView {
       -((clientY - rect.top) / rect.height) * 2 + 1,
     );
     this.raycaster.setFromCamera(ndc, this.camera);
-    const hit = this.raycaster.intersectObjects(this.tiles.map((t) => t.mesh))[0];
-    return hit ? this.tiles.findIndex((t) => t.mesh === hit.object) : -1;
+    const isShown = (o: THREE.Object3D | null): boolean => {
+      for (let n = o; n; n = n.parent) if (!n.visible) return false;
+      return true;
+    };
+    const hits = this.raycaster.intersectObjects(
+      this.tiles.map((t) => t.group),
+      true,
+    );
+    for (const h of hits) {
+      if (!isShown(h.object)) continue; // hidden looks still sit in the scene
+      for (let n: THREE.Object3D | null = h.object; n; n = n.parent) {
+        if (typeof n.userData.tile === "number") return n.userData.tile;
+      }
+    }
+    return -1;
   }
 
   /** Highlight a tile, or pass -1 to clear. Warmth mode uses the warmth colour. */
@@ -199,7 +244,7 @@ export class BoardView {
     (this.hoverRing.material as THREE.MeshBasicMaterial).color.set(warmth ? COLORS.warmth : COLORS.hover);
     const c = this.level.coords[tile]!;
     const p = hexToWorld(c.q, c.r);
-    this.hoverRing.position.set(p.x, this.targets.tileHeights[tile]! + 0.02, p.z);
+    this.hoverRing.position.set(p.x, this.tops[tile]! + 0.02, p.z);
     this.hoverRing.visible = true;
   }
 
@@ -207,11 +252,6 @@ export class BoardView {
     cancelAnimationFrame(this.raf);
     window.removeEventListener("resize", this.resize);
     this.renderer.dispose();
-  }
-
-  private applyTile(t: TileView): void {
-    t.mesh.scale.y = t.height;
-    t.material.color.copy(t.color);
   }
 
   /** Screen area (in CSS px) covered by HUD panels. The board is fitted into the rest. */
@@ -224,7 +264,7 @@ export class BoardView {
   tileToClient(tile: number): { x: number; y: number } {
     const c = this.level.coords[tile]!;
     const p = hexToWorld(c.q, c.r);
-    p.y = this.targets.tileHeights[tile]!;
+    p.y = this.tops[tile]!;
     p.project(this.camera);
     const rect = this.canvas.getBoundingClientRect();
     return {
@@ -242,7 +282,8 @@ export class BoardView {
     const usableH = Math.max(h - top - bottom, 1);
     // Fixed angled view: from the south, tilted down. Fit the whole board in the free area.
     const tilt = Math.atan2(10, 7);
-    const needZ = this.extent.z / Math.sin(tilt) + 1.5;
+    // ground depth shrinks by sin(tilt) on screen; add room for tall things like the cottage
+    const needZ = (this.extent.z - 1) * Math.sin(tilt) + 1.6;
     const u = Math.max(this.extent.x / usableW, needZ / usableH); // world units per pixel
     const W = u * w;
     const H = u * h;
@@ -261,15 +302,36 @@ export class BoardView {
   private frame = (now: number): void => {
     const dt = Math.min((now - this.last) / 1000, 0.05);
     this.last = now;
+    this.time += dt;
     const k = 1 - Math.exp(-dt * 18); // ease towards targets
-    this.tiles.forEach((t, i) => {
-      t.height += (this.targets.tileHeights[i]! - t.height) * k;
-      t.color.lerp(this.targets.tileColors[i]!, k);
-      this.applyTile(t);
-    });
-    this.player.position.lerp(this.targets.player, k);
-    for (const [id, m] of this.objectMeshes) m.position.lerp(this.targets.objects.get(id)!, k);
-    this.warmthOrb.position.set(this.player.position.x, this.player.position.y + 0.65, this.player.position.z);
+
+    // tiles: bounce when the ice changes
+    for (const t of this.tiles) {
+      t.pop *= Math.exp(-dt * 9);
+      if (t.pop < 0.002) t.pop = 0;
+      t.group.scale.y = 1 + 0.22 * Math.sin(t.pop * Math.PI);
+    }
+
+    // keeper: glide to the target tile, turn towards the direction of travel
+    const toGo = this.keeper.position.distanceTo(this.targets.player);
+    this.keeper.position.lerp(this.targets.player, k);
+    const hop = Math.sin(Math.min(toGo / 1.7, 1) * Math.PI) * 0.12;
+    let dYaw = this.keeperYawTarget - this.keeperYaw;
+    dYaw = Math.atan2(Math.sin(dYaw), Math.cos(dYaw)); // shortest way round
+    this.keeperYaw += dYaw * (1 - Math.exp(-dt * 14));
+    this.keeper.rotation.y = this.keeperYaw;
+
+    for (const [id, u] of this.units) u.position.lerp(this.targets.units.get(id)!, k);
+
+    // warmstone bobs above the keeper's head and hops when they walk
+    const kp = this.keeper.position;
+    this.stone.position.set(kp.x, kp.y + hop + 1.12 + Math.sin(this.time * 2.4) * 0.04, kp.z);
+    this.stone.rotation.y = this.time * 1.2;
+    this.stoneLight.position.copy(this.stone.position);
+
+    for (const [owner, shadow] of this.shadows) {
+      shadow.position.set(owner.position.x, owner.position.y + 0.012, owner.position.z);
+    }
     this.renderer.render(this.scene, this.camera);
     this.raf = requestAnimationFrame(this.frame);
   };

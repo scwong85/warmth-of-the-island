@@ -3,6 +3,7 @@ import { DIRS, type Dir } from "./rules/hex.ts";
 import { loadLevel } from "./rules/game.ts";
 import type { LevelDef } from "./rules/types.ts";
 import { BoardView } from "./render/board.ts";
+import { loadAssets } from "./render/assets.ts";
 import { interpretKey } from "./ui/keys.ts";
 import { pointerAction, toggleMode, type Mode } from "./ui/pointer.ts";
 import { Session } from "./ui/session.ts";
@@ -10,7 +11,15 @@ import { Session } from "./ui/session.ts";
 const level = loadLevel(level1Def as LevelDef);
 const session = new Session(level);
 const canvas = document.getElementById("board") as HTMLCanvasElement;
-const view = new BoardView(canvas, level);
+const loading = document.getElementById("loading")!;
+let view: BoardView;
+try {
+  view = new BoardView(canvas, level, await loadAssets());
+  loading.remove();
+} catch (err) {
+  loading.textContent = "Could not load the game models. Please reload the page.";
+  throw err;
+}
 let mode: Mode = "walk";
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;

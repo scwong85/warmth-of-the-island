@@ -1,0 +1,69 @@
+"""Gameplay objects: stove, sled, warmstone. Run: /opt/bpy/bin/python art/objects.py
+
+Front faces Blender -Y (towards the camera). `top` on the sled is the deck height the stove sits on.
+"""
+from common import Builder, export, reset_scene
+
+
+def stove():
+    reset_scene()
+    b = Builder("stove", seed=21)
+    leg_h, body_h = 0.07, 0.40
+    # four short legs
+    for sx in (-1, 1):
+        for sy in (-1, 1):
+            b.box((0.06, 0.06, leg_h), (sx * 0.21, sy * 0.15, leg_h / 2), "iron_light")
+    zb = leg_h
+    b.box((0.54, 0.40, body_h), (0, 0, zb + body_h / 2), "iron")
+    b.box((0.58, 0.44, 0.04), (0, 0, zb + body_h + 0.02), "iron_light")  # top plate
+    # front door with a glowing window and a handle
+    b.box((0.26, 0.02, 0.26), (-0.04, -0.205, zb + 0.22), "iron_light")
+    b.box((0.14, 0.02, 0.10), (-0.04, -0.22, zb + 0.26), "warm_glow")
+    b.box((0.03, 0.03, 0.09), (0.12, -0.225, zb + 0.20), "iron_light")
+    # side feed handle and a vent
+    b.box((0.02, 0.18, 0.025), (0.28, 0.0, zb + 0.30), "iron_light")
+    b.box((0.2, 0.02, 0.04), (0.0, -0.205, zb + 0.06), "iron_light")
+    # chimney pipe at the back with a collar and cap
+    zt = zb + body_h + 0.04
+    b.cone(0.05, 0.05, 0.26, (0.0, 0.12, zt + 0.13), "iron", segs=8)
+    b.cone(0.07, 0.07, 0.03, (0.0, 0.12, zt + 0.05), "iron_light", segs=8)
+    b.cone(0.075, 0.075, 0.03, (0.0, 0.12, zt + 0.275), "iron_light", segs=8)
+    return export(b.finish(scale=0.85), "stove")
+
+
+def sled():
+    reset_scene()
+    b = Builder("sled", seed=22)
+    deck = 0.12
+    # two runners with curled-up fronts (+X is the direction of travel)
+    for sy in (-1, 1):
+        y = sy * 0.24
+        b.box((0.62, 0.05, 0.04), (0.0, y, 0.02), "wood_dark")
+        b.box((0.16, 0.05, 0.04), (0.36, y, 0.045), "wood_dark", rot=(0, -0.45, 0))
+        b.box((0.10, 0.05, 0.04), (0.45, y, 0.085), "wood_dark", rot=(0, -0.9, 0))
+        for x in (-0.22, 0.12):
+            b.box((0.05, 0.05, 0.08), (x, y, 0.08), "wood_dark")
+    # planks across the runners
+    for k in range(5):
+        x = -0.26 + k * 0.13
+        b.box((0.10, 0.62, 0.03), (x, 0.0, deck - 0.015), "wood")
+    # tow rope: two short posts and a loop
+    b.box((0.03, 0.03, 0.08), (0.42, -0.24, 0.12 + 0.02), "wood_dark")
+    b.box((0.03, 0.03, 0.08), (0.42, 0.24, 0.12 + 0.02), "wood_dark")
+    b.box((0.30, 0.02, 0.02), (0.57, -0.12, 0.17), "rope", rot=(0, 0, 0.35))
+    b.box((0.30, 0.02, 0.02), (0.57, 0.12, 0.17), "rope", rot=(0, 0, -0.35))
+    return export(b.finish({"top": deck}), "sled")
+
+
+def warmstone():
+    reset_scene()
+    b = Builder("warmstone", seed=23)
+    # a smooth glowing pebble, lightly lumpy
+    b.ico(0.13, (0, 0, 0.13), "warm_glow", sub=2, scale=(1.0, 0.9, 1.05), jitter=0.006)
+    return export(b.finish(), "warmstone")
+
+
+if __name__ == "__main__":
+    stove()
+    sled()
+    warmstone()

@@ -16,6 +16,8 @@ export interface LevelDef {
   carried: 0 | 1;
   objects: { id: string; type: ObjectType; q: number; r: number }[];
   goal: { object: string; q: number; r: number };
+  /** Decoration only, drawn on a rock islet off the board. Never affects the rules. */
+  scenery?: { asset: "cottage" | "pine" | "birch"; q: number; r: number }[];
 }
 
 /** Static, immutable level data. Tiles are addressed by index everywhere else. */
@@ -29,6 +31,7 @@ export interface Level {
   neighbors: number[][];
   goalObject: string;
   goalTile: number;
+  scenery: { asset: "cottage" | "pine" | "birch"; q: number; r: number }[];
   initial: GameState;
 }
 

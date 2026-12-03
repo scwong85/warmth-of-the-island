@@ -24,6 +24,7 @@ async function open(browser, contextOptions, label) {
   page.on("console", (m) => { if (m.type() === "error") problems.push(`${label} console: ${m.text()}`); });
   page.on("pageerror", (e) => problems.push(`${label} pageerror: ${e.message}`));
   await page.goto(URL);
+  await page.waitForFunction(() => window.__game, null, { timeout: 30000 });
   await page.waitForTimeout(800);
   return { context, page };
 }

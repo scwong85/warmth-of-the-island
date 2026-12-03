@@ -33,6 +33,11 @@ export function loadLevel(def: LevelDef): Level {
     throw new Error(`${def.id}: offsets plus carried warmth must sum to zero`);
   }
 
+  const scenery = def.scenery ?? [];
+  for (const sc of scenery) {
+    if (index.has(hexKey(sc))) throw new Error(`${def.id}: scenery ${sc.asset} sits on a game tile (${hexKey(sc)})`);
+  }
+
   return {
     id: def.id,
     name: def.name,
@@ -44,6 +49,7 @@ export function loadLevel(def: LevelDef): Level {
     ),
     goalObject: def.goal.object,
     goalTile: at(def.goal, "goal"),
+    scenery,
     initial,
   };
 }

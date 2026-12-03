@@ -201,3 +201,19 @@ describe("invariants", () => {
     expect(JSON.stringify(level1.initial)).toBe(before);
   });
 });
+
+describe("scenery", () => {
+  it("level 1 has decoration that is not part of the board", () => {
+    expect(level1.scenery.length).toBeGreaterThan(0);
+  });
+
+  it("rejects scenery placed on a game tile", () => {
+    const bad: LevelDef = { ...def, scenery: [{ asset: "pine", q: 0, r: 0 }] };
+    expect(() => loadLevel(bad)).toThrow(/scenery/);
+  });
+
+  it("does not change the solution", () => {
+    const bare = loadLevel({ ...def, scenery: [] });
+    expect(solve(bare).solution!.length).toBe(solve(level1).solution!.length);
+  });
+});
