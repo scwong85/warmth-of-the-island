@@ -24,3 +24,20 @@ New rules: a **crate** is light. Thin ice (temperature 0) carries it and the pla
 | 6 | Crossed Currents | 29 | The pre-frozen tile is on the far side from where the open water is: the keeper must first rebalance the strait before pushing anything. |
 
 Next mechanic ideas: seasons and boats (design milestone 5), locked/fixed tiles, a second warmstone.
+
+## Levels 7 to 10 (obstacles, plate and gate, corridors)
+
+New tiles: **boulder** (rock: nothing walks or is pushed onto it), **stone plate** and **gate** (the gate is shut until every plate has an object on it; the keeper alone does not press it). Boards are bigger (9x5) and mostly corridors, so the number of water tiles stays small and the solver stays fast.
+
+| # | Name | Par | Idea |
+|---|------|-----|------|
+| 7 | Boulder Maze | 19 | Boulders force turns: the stove and the crate go in different directions, and only one shortest plan exists. |
+| 8 | The Gate | 21 | The crate must end on the plate to hold the gate open for the stove. |
+| 9 | Narrow Ways | 33 | Two shortest plans, and some first moves ruin the level. |
+| 10 | The Long Way Round | 39 | Tight corridors, a long detour, and a dead-end first move. |
+
+Difficulty is measured, not guessed: `npm run analyze -- levels/levelN.json`. Levels 9 and 10 are tested to have at most 10 shortest plans and a first move that makes the level unwinnable. Levels were found by hill-climbing layouts from solvable skeletons (par high, few shortest plans), then judged by hand.
+
+Stars: one for finishing, a second for matching the shortest solution.
+
+Next mechanic ideas: deep pond (warmth bank), sliding ice, seasons and boats (summer chapter).

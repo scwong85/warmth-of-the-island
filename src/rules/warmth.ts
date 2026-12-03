@@ -20,6 +20,11 @@ export function totalWarmth(state: GameState): number {
 
 export type Walker = "player" | ObjectType;
 
+/** Gates are open while there is at least one plate and every plate has an object on it. */
+export function gatesOpen(level: Level, state: GameState): boolean {
+  return level.plates.length > 0 && level.plates.every((p) => state.objects.some((o) => o.tile === p));
+}
+
 /**
  * What a tile carries:
  *   temperature <= -1  thick ice  -> player and every object
@@ -27,7 +32,17 @@ export type Walker = "player" | ObjectType;
  *   temperature >= 1   open water -> nothing yet (boats come in milestone 5)
  */
 export function supports(level: Level, state: GameState, tile: number, who: Walker): boolean {
-  if (level.tileKinds[tile] === "land") return true;
+  switch (level.tileKinds[tile]) {
+    case "land":
+    case "plate":
+      return true;
+    case "rock":
+      return false;
+    case "gate":
+      return gatesOpen(level, state);
+    case "water":
+      break;
+  }
   const t = temperature(level, state, tile);
   if (who === "player") return t <= 0;
   if (who === "crate") return t <= 0; // a crate is light

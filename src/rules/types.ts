@@ -3,7 +3,14 @@ import type { Dir } from "./hex.ts";
 /** Version 1 has winter only. Summer is added in milestone 5. */
 export type Season = "winter";
 
-export type TileKind = "land" | "water";
+/**
+ * land   always carries everything.
+ * water  carries by temperature (thick ice, thin ice, open water).
+ * rock   an obstacle: nothing can stand on it or be pushed onto it.
+ * plate  like land, and it presses down when an object (not the player) stands on it.
+ * gate   a barrier like rock, but it opens while every plate has an object on it.
+ */
+export type TileKind = "land" | "water" | "rock" | "plate" | "gate";
 /** A stove is heavy (needs thick ice). A crate is light (thin ice carries it too). */
 export type ObjectType = "stove" | "crate";
 
@@ -37,6 +44,9 @@ export interface Level {
   /** Every object that must end on its tile, all at once, to win. */
   goals: { object: string; tile: number }[];
   scenery: { asset: "cottage" | "pine" | "birch"; q: number; r: number }[];
+  /** Tiles of kind plate and gate, so the rules need not scan every tile. */
+  plates: number[];
+  gates: number[];
   initial: GameState;
 }
 
@@ -51,7 +61,7 @@ export interface GameState {
   player: number;
   /** Warmth held in the warmstone: 0 or 1. */
   carried: 0 | 1;
-  /** Per-tile temperature offset in -1..1. Land tiles stay 0. */
+  /** Per-tile temperature offset in -1..1. Only water tiles may leave 0. */
   offsets: number[];
   objects: GameObject[];
 }

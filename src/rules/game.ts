@@ -1,6 +1,6 @@
 import { DIRS, hexKey, neighbor } from "./hex.ts";
 import type { Action, GameState, Level, LevelDef } from "./types.ts";
-import { supports, temperature, totalWarmth } from "./warmth.ts";
+import { gatesOpen, supports, temperature, totalWarmth } from "./warmth.ts";
 
 /** Build a Level from level JSON. Throws if the file breaks the warmth invariant. */
 export function loadLevel(def: LevelDef): Level {
@@ -20,7 +20,7 @@ export function loadLevel(def: LevelDef): Level {
   def.tiles.forEach((t, i) => {
     const o = offsets[i]!;
     if (o < -1 || o > 1) throw new Error(`${def.id}: offset ${o} out of range`);
-    if (t.kind === "land" && o !== 0) throw new Error(`${def.id}: land tile with an offset`);
+    if (t.kind !== "water" && o !== 0) throw new Error(`${def.id}: ${t.kind} tile with an offset`);
   });
 
   const initial: GameState = {
@@ -41,6 +41,18 @@ export function loadLevel(def: LevelDef): Level {
   if (new Set(goals.map((g) => g.object)).size !== goals.length) throw new Error(`${def.id}: two goals for one object`);
   if (new Set(goals.map((g) => hexKey(g))).size !== goals.length) throw new Error(`${def.id}: two goals on one tile`);
 
+  const kinds = def.tiles.map((t) => t.kind);
+  const plates = kinds.flatMap((k, i) => (k === "plate" ? [i] : []));
+  const gates = kinds.flatMap((k, i) => (k === "gate" ? [i] : []));
+  if (gates.length > 0 && plates.length === 0) throw new Error(`${def.id}: a gate needs a plate`);
+  if (kinds[initial.player] === "rock") throw new Error(`${def.id}: the player starts on a rock`);
+  for (const o of initial.objects) {
+    if (kinds[o.tile] === "rock" || kinds[o.tile] === "gate") throw new Error(`${def.id}: ${o.id} starts on a ${kinds[o.tile]}`);
+  }
+  for (const g of goals) {
+    const k = kinds[at(g, "goal")];
+    if (k === "rock" || k === "gate" || k === "water") throw new Error(`${def.id}: goal of ${g.object} must be on land or a plate`);
+  }
   const scenery = def.scenery ?? [];
   for (const sc of scenery) {
     if (index.has(hexKey(sc))) throw new Error(`${def.id}: scenery ${sc.asset} sits on a game tile (${hexKey(sc)})`);
@@ -50,13 +62,15 @@ export function loadLevel(def: LevelDef): Level {
     id: def.id,
     name: def.name,
     season: def.season,
-    tileKinds: def.tiles.map((t) => t.kind),
+    tileKinds: kinds,
     coords: def.tiles.map((t) => ({ q: t.q, r: t.r })),
     neighbors: def.tiles.map((t) =>
       DIRS.map((d) => index.get(hexKey(neighbor(t, d))) ?? -1),
     ),
     goals: goals.map((g) => ({ object: g.object, tile: at(g, `goal of ${g.object}`) })),
     scenery,
+    plates,
+    gates,
     initial,
   };
 }
@@ -135,6 +149,11 @@ export type Refusal =
   | "take_min" // ice is already as thick as it gets
   | "give_max" // tile is already open water
   | "melt_object" // warming this tile would drop the object standing on it
+  | "rock" // an obstacle is in the way
+  | "gate_closed" // the gate is shut: press every plate with an object
+  | "push_rock" // an obstacle is behind the object
+  | "push_gate" // a closed gate is behind the object
+  | "gate_closes" // this would shut the gate with something standing in it
   | "unstable"; // refused for a reason not listed above
 
 /** null if the action is allowed, otherwise the reason it is not. Agrees with `step` exactly. */
@@ -149,11 +168,15 @@ export function explainRefusal(level: Level, s: GameState, a: Action): Refusal |
         const dest = level.neighbors[target]![a.dir]!;
         if (dest < 0) return "push_edge";
         if (s.objects.some((o) => o.tile === dest)) return "push_blocked";
+        if (level.tileKinds[dest] === "rock") return "push_rock";
+        if (level.tileKinds[dest] === "gate" && !gatesOpen(level, s)) return "push_gate";
         if (!supports(level, s, dest, pushed.type)) {
           return temperature(level, s, dest) === 0 ? "push_thin" : "push_water";
         }
-        return "unstable";
+        return closesGate(level, s, target, dest) ? "gate_closes" : "unstable";
       }
+      if (level.tileKinds[target] === "rock") return "rock";
+      if (level.tileKinds[target] === "gate" && !gatesOpen(level, s)) return "gate_closed";
       return supports(level, s, target, "player") ? "unstable" : "sink_player";
     }
     case "take":
@@ -166,6 +189,15 @@ export function explainRefusal(level: Level, s: GameState, a: Action): Refusal |
       if (s.offsets[target]! >= 1) return "give_max";
       return s.objects.some((o) => o.tile === target) ? "melt_object" : "unstable";
   }
+}
+
+/** Would pushing the object from `from` to `to` release a plate and shut a gate that something stands in? */
+function closesGate(level: Level, s: GameState, from: number, to: number): boolean {
+  if (!gatesOpen(level, s)) return false;
+  const objects = s.objects.map((o) => (o.tile === from ? { ...o, tile: to } : o));
+  const after = { ...s, objects };
+  if (gatesOpen(level, after)) return false;
+  return level.gates.some((g) => g === from || objects.some((o) => o.tile === g));
 }
 
 export function isWon(level: Level, s: GameState): boolean {

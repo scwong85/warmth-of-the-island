@@ -18,6 +18,8 @@ Work one milestone at a time; stop and ask for approval at the end of each.
 ## Code rules
 - src/rules/ is pure TypeScript: no three.js or DOM imports. `step(level, state, action)` returns a new state or null; never mutate state.
 - Objects: `stove` (heavy: thick ice only) and `crate` (light: thin ice too). A level has `goal` or `goals` (one ring per object, all must be filled). Preset tile `offset`s must still sum to 0.
+- Tile kinds: `land`, `water`, `rock` (boulder: nothing enters), `plate` (opens gates while every plate has an object on it; the keeper does not press it) and `gate` (blocks like rock until open). Goals must be on land or a plate.
+- Solver: `solve` is A* over macro moves (walk + push/take/give), so big boards work; `solveBfs` is the slow reference. `npm run analyze -- levels/levelN.json` reports par, number of shortest plans and which first moves ruin the level. Later levels must be hard to think through, not just long: few shortest plans and a dead-end first move (tests/levels.test.ts).
 - Warmth is conserved: all offsets plus the carried unit sum to 0. Tests check this on every level and on random play.
 - Levels are JSON in levels/ using hex axial coordinates. `loadLevel` rejects files that break the invariant.
 - src/render/ (three.js) and src/ui/ (input, session/undo) may use the DOM; they only read rules state through `Session`. Game logic that can be tested without a browser belongs in src/ui/session.ts or src/rules/.

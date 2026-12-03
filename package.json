@@ -10,6 +10,7 @@
     "test": "vitest run",
     "typecheck": "tsc --noEmit",
     "solve": "node --experimental-strip-types scripts/solve.ts",
+    "analyze": "node --experimental-strip-types scripts/analyze.ts",
     "screenshot": "node scripts/screenshot.cjs"
   },
   "devDependencies": {

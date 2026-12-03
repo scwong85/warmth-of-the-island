@@ -85,8 +85,53 @@ def warmstone():
     return export(b.finish(), "warmstone")
 
 
+def boulder():
+    """An obstacle: a big snow-capped boulder that nothing can enter."""
+    reset_scene()
+    b = Builder("boulder", seed=25)
+    b.cone(0.55, 0.50, 0.12, (0.0, 0.0, 0.06), "rock_dark", segs=8)
+    b.ico(0.62, (0.0, 0.0, 0.52), "rock", sub=1, scale=(1.05, 1.0, 0.72), jitter=0.03)
+    b.ico(0.34, (0.38, -0.30, 0.34), "rock_dark", sub=1, scale=(1, 1, 0.8), jitter=0.02)
+    b.ico(0.26, (-0.40, 0.28, 0.30), "rock_dark", sub=1, scale=(1, 1, 0.8), jitter=0.02)
+    b.ico(0.36, (0.0, 0.0, 0.76), "snow", sub=1, scale=(1.1, 1.0, 0.45), jitter=0.02)
+    return export(b.finish(), "boulder")
+
+
+def plate(on):
+    """A round stone pressure plate set into the ground. It glows when an object stands on it."""
+    reset_scene()
+    name = "plate_on" if on else "plate"
+    b = Builder(name, seed=26 + on)
+    h = 0.02 if on else 0.05
+    b.cone(0.62, 0.58, h, (0, 0, h / 2), "rock_dark", segs=10)
+    b.cone(0.46, 0.46, h + 0.012, (0, 0, (h + 0.012) / 2), "warm_glow" if on else "rock", segs=10)
+    if not on:
+        b.box((0.30, 0.06, 0.012), (0, 0, h + 0.012), "rock_dark")
+        b.box((0.06, 0.30, 0.012), (0, 0, h + 0.012), "rock_dark")
+    return export(b.finish(), name)
+
+
+def gate():
+    """A closed wooden gate across a tile. It drops away when every plate is pressed."""
+    reset_scene()
+    b = Builder("gate", seed=28)
+    for x in (-0.62, 0.62):
+        b.box((0.14, 0.14, 0.78), (x, 0, 0.39), "wood_dark")
+        b.box((0.20, 0.20, 0.06), (x, 0, 0.80), "snow")
+    for z in (0.22, 0.50):
+        b.box((1.24, 0.07, 0.10), (0, 0, z), "wood")
+    for x in (-0.3, 0.0, 0.3):
+        b.box((0.07, 0.06, 0.62), (x, 0, 0.34), "wood")
+    b.box((0.10, 0.08, 0.10), (0, -0.05, 0.36), "rope")
+    return export(b.finish(), "gate")
+
+
 if __name__ == "__main__":
     stove()
     sled()
     warmstone()
     crate()
+    boulder()
+    plate(False)
+    plate(True)
+    gate()

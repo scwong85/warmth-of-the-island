@@ -4,7 +4,7 @@ import { loadLevel, solve, type LevelDef } from "../src/rules/index.ts";
 import { REFUSAL_TEXT } from "../src/ui/messages.ts";
 import { hintFor, previewActions } from "../src/ui/preview.ts";
 import { Session } from "../src/ui/session.ts";
-import { LEVEL1_TUTORIAL, LEVEL1_TUTORIAL_MOUSE, LEVEL2_INTRO, LEVEL3_INTRO, LEVEL4_INTRO, Tutorial, tutorialFor } from "../src/ui/tutorial.ts";
+import { LEVEL1_TUTORIAL, LEVEL1_TUTORIAL_MOUSE, LEVEL2_INTRO, LEVEL3_INTRO, LEVEL4_INTRO, LEVEL7_INTRO, LEVEL8_INTRO, Tutorial, tutorialFor } from "../src/ui/tutorial.ts";
 
 const level = loadLevel(level1Def as LevelDef);
 
@@ -48,7 +48,7 @@ describe("tutorial script", () => {
   });
 
   it("has short text that fits the side card, and a tutorial only for known levels", () => {
-    for (const s of [...LEVEL1_TUTORIAL, ...LEVEL1_TUTORIAL_MOUSE, ...LEVEL2_INTRO, ...LEVEL3_INTRO, ...LEVEL4_INTRO]) {
+    for (const s of [...LEVEL1_TUTORIAL, ...LEVEL1_TUTORIAL_MOUSE, ...LEVEL2_INTRO, ...LEVEL3_INTRO, ...LEVEL4_INTRO, ...LEVEL7_INTRO, ...LEVEL8_INTRO]) {
       expect(s.title.length).toBeLessThanOrEqual(24);
       expect(s.text.length).toBeLessThanOrEqual(190);
     }

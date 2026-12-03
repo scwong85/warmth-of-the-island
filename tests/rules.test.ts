@@ -359,3 +359,63 @@ describe("crates and several goals", () => {
     ).toThrow();
   });
 });
+
+describe("rocks, plates and gates", () => {
+  const t = (q: number, r: number, kind: string) => ({ q, r, kind });
+  // row: keeper(0) crate(1) land(2) rock(3)   and a second row with plate(0..) and gate
+  const level = (tiles: ReturnType<typeof t>[], extra: Record<string, unknown>): Level =>
+    loadLevel({ id: "x", name: "x", season: "winter", tiles, carried: 0, scenery: [], ...extra } as unknown as LevelDef);
+
+  it("a rock cannot be walked onto or pushed onto", () => {
+    const lv = level([t(0, 0, "land"), t(1, 0, "land"), t(2, 0, "rock"), t(3, 0, "land")], {
+      player: { q: 0, r: 0 },
+      objects: [{ id: "crate", type: "crate", q: 1, r: 0 }],
+      goal: { object: "crate", q: 3, r: 0 },
+    });
+    expect(explainRefusal(lv, lv.initial, { type: "move", dir: 0 })).toBe("push_rock");
+  });
+
+  it("walking into a rock says so", () => {
+    const lv = level([t(0, 0, "land"), t(1, 0, "rock"), t(2, 0, "land")], {
+      player: { q: 0, r: 0 },
+      objects: [{ id: "crate", type: "crate", q: 2, r: 0 }],
+      goal: { object: "crate", q: 2, r: 0 },
+    });
+    expect(explainRefusal(lv, lv.initial, { type: "move", dir: 0 })).toBe("rock");
+  });
+
+  // line: keeper(0,0) crate(1,0) plate(2,0)   gate(0,1) with land(1,1)
+  const gateLevel = () =>
+    level(
+      [t(0, 0, "land"), t(1, 0, "land"), t(2, 0, "plate"), t(0, 1, "land"), t(-1, 1, "gate"), t(-2, 1, "land")],
+      {
+        player: { q: 0, r: 1 },
+        objects: [{ id: "crate", type: "crate", q: 1, r: 0 }],
+        goal: { object: "crate", q: 2, r: 0 },
+      },
+    );
+
+  it("a gate is shut until every plate holds an object, then opens", () => {
+    const lv = gateLevel();
+    expect(explainRefusal(lv, lv.initial, { type: "move", dir: 3 })).toBe("gate_closed");
+    // walk north to (0,0), then push the crate east onto the plate
+    const pressed = run(lv, lv.initial, [["move", 2], ["move", 0]]);
+    expect(isWon(lv, pressed)).toBe(true);
+  });
+
+  it("a keeper's own weight does not press the plate", () => {
+    const lv = gateLevel();
+    const plate = lv.plates[0]!;
+    expect(lv.plates).toHaveLength(1);
+    expect(lv.initial.objects.some((o) => o.tile === plate)).toBe(false);
+  });
+
+  it("a gate needs a plate, and goals cannot be on rocks", () => {
+    expect(() =>
+      level([t(0, 0, "land"), t(1, 0, "gate")], { player: { q: 0, r: 0 }, objects: [{ id: "c", type: "crate", q: 0, r: 0 }], goal: { object: "c", q: 0, r: 0 } }),
+    ).toThrow();
+    expect(() =>
+      level([t(0, 0, "land"), t(1, 0, "rock")], { player: { q: 0, r: 0 }, objects: [{ id: "c", type: "crate", q: 0, r: 0 }], goal: { object: "c", q: 1, r: 0 } }),
+    ).toThrow();
+  });
+});

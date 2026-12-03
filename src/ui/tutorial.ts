@@ -132,11 +132,33 @@ export const LEVEL4_INTRO: TutorialStep[] = [
   },
 ];
 
+/** Level 7 brings in boulders, which block every walk and push. */
+export const LEVEL7_INTRO: TutorialStep[] = [
+  {
+    title: "Boulders in the way",
+    text: "Boulders cannot be walked through or pushed. A push only goes straight, so to turn a load around a corner, walk round it first and push from the other side.",
+    guides: [{ kind: "stove" }, { kind: "goal" }],
+    wait: { kind: "ack" },
+  },
+];
+
+/** Level 8 brings in the plate and the gate. */
+export const LEVEL8_INTRO: TutorialStep[] = [
+  {
+    title: "The stone plate",
+    text: "A shut gate guards the stove's ring. Push the crate onto the stone plate and the gate opens, but only while the plate stays covered. The crate must end on the plate.",
+    guides: [{ kind: "stove" }, { kind: "goal" }],
+    wait: { kind: "ack" },
+  },
+];
+
 export function tutorialFor(levelId: string, input: Input = "touch"): TutorialStep[] | null {
   if (levelId === "level1") return input === "mouse" ? LEVEL1_TUTORIAL_MOUSE : LEVEL1_TUTORIAL;
   if (levelId === "level2") return LEVEL2_INTRO;
   if (levelId === "level3") return LEVEL3_INTRO;
   if (levelId === "level4") return LEVEL4_INTRO;
+  if (levelId === "level7") return LEVEL7_INTRO;
+  if (levelId === "level8") return LEVEL8_INTRO;
   return null;
 }
 

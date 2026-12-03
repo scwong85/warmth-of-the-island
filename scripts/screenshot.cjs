@@ -146,7 +146,7 @@ async function desktop(browser, steps, steps2) {
   await page.waitForTimeout(1000);
   await page.click("#win-next");
   await page.waitForTimeout(500);
-  check((await page.textContent("#lvl-num")) === "Level 2 of 6", "desktop: next level button should open level 2");
+  check((await page.textContent("#lvl-num")) === "Level 2 of 10", "desktop: next level button should open level 2");
   check((await page.evaluate(() => window.__game.levelId())) === "level2", "desktop: level 2 should be loaded");
   check((await page.textContent("#coach-title")) === "A longer crossing", "desktop: level 2 intro should show");
   await page.screenshot({ path: path.join(OUT, "m3-level2-intro.png") });
@@ -171,7 +171,7 @@ async function desktop(browser, steps, steps2) {
   await page.click("#splash-play");
   check((await page.evaluate(() => window.__game.screen())) === "menu", "desktop: Play should open the level menu");
   check((await page.locator(".lvl.star").count()) === 2, "desktop: both levels should show a star after perfect runs");
-  check((await page.locator(".lvl:disabled").count()) === 3, "desktop: only levels 4 to 6 should be locked after finishing two");
+  check((await page.locator(".lvl:disabled").count()) === 7, "desktop: only levels 4 to 10 should be locked after finishing two");
   await page.screenshot({ path: path.join(OUT, "m3-menu-done.png") });
   await page.click('.lvl[data-index="1"]');
   await page.waitForTimeout(400);
@@ -186,7 +186,7 @@ async function desktop(browser, steps, steps2) {
   await page.click("#opt-reset");
   await page.click("#opt-close");
   check(!(await page.isVisible("#options")), "desktop: Done should close the options");
-  check((await page.locator(".lvl:disabled").count()) === 5, "desktop: erasing progress should lock levels 2 to 6 again");
+  check((await page.locator(".lvl:disabled").count()) === 9, "desktop: erasing progress should lock levels 2 to 10 again");
   check((await page.locator(".lvl.done").count()) === 0, "desktop: erasing progress should clear the scores");
   await context.close();
 }
@@ -259,7 +259,7 @@ async function phone(browser, deviceName, steps, steps2, shot) {
   check((await page.$eval('.lvl[data-index="1"]', (b) => !b.disabled)), `${label}: level 2 should be open after finishing level 1`);
   await page.tap('.lvl[data-index="1"]');
   await page.waitForTimeout(500);
-  check((await page.textContent("#lvl-num")) === "Level 2 of 6", `${label}: the level 2 card should open level 2`);
+  check((await page.textContent("#lvl-num")) === "Level 2 of 10", `${label}: the level 2 card should open level 2`);
   check((await page.textContent("#coach-title")) === "A longer crossing", `${label}: level 2 intro should show`);
   await page.tap("#coach-next");
   await checkBoard(page, `${label} level 2`, vp);

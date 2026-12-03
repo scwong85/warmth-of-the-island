@@ -1,6 +1,6 @@
 import * as THREE from "three";
 import type { GameState, Level } from "../rules/types.ts";
-import { temperature } from "../rules/warmth.ts";
+import { gatesOpen, temperature } from "../rules/warmth.ts";
 import type { AssetName } from "./asset-names.ts";
 import type { Assets } from "./assets.ts";
 
@@ -24,11 +24,15 @@ interface TileView {
   looks: Map<AssetName, THREE.Object3D>;
   shown: AssetName;
   pop: number;
+  /** Props that depend on the state: a plate shows pressed or not, a gate shows only while shut. */
+  plateOff?: THREE.Object3D;
+  plateOn?: THREE.Object3D;
+  gate?: THREE.Object3D;
 }
 
 /** What a tile should look like in a given state. Land never changes. */
 function lookFor(level: Level, state: GameState, tile: number): AssetName {
-  if (level.tileKinds[tile] === "land") return "tile_land";
+  if (level.tileKinds[tile] !== "water") return "tile_land";
   const t = temperature(level, state, tile);
   if (t <= -1) return "tile_ice_thick";
   if (t === 0) return "tile_ice_thin";
@@ -81,7 +85,7 @@ export class BoardView {
       group.position.copy(hexToWorld(c.q, c.r));
       group.scale.set(TILE_SCALE, 1, TILE_SCALE);
       group.userData.tile = i;
-      const names: AssetName[] = level.tileKinds[i] === "land" ? ["tile_land"] : WATER_LOOKS;
+      const names: AssetName[] = level.tileKinds[i] !== "water" ? ["tile_land"] : WATER_LOOKS;
       const looks = new Map<AssetName, THREE.Object3D>();
       for (const n of names) {
         const m = assets.clone(n);
@@ -89,8 +93,23 @@ export class BoardView {
         group.add(m);
         looks.set(n, m);
       }
+      const view: TileView = { group, looks, shown: names[0]!, pop: 0 };
+      const kind = level.tileKinds[i];
+      const prop = (name: AssetName, scale = 1): THREE.Object3D => {
+        const o = assets.clone(name);
+        o.position.y = assets.top("tile_land");
+        o.scale.setScalar(scale);
+        group.add(o);
+        return o;
+      };
+      if (kind === "rock") prop("boulder", 0.8);
+      if (kind === "plate") {
+        view.plateOff = prop("plate");
+        view.plateOn = prop("plate_on");
+      }
+      if (kind === "gate") view.gate = prop("gate");
       this.scene.add(group);
-      this.tiles.push({ group, looks, shown: names[0]!, pop: 0 });
+      this.tiles.push(view);
     });
 
     // scenery on rock islets just off the board
@@ -194,8 +213,15 @@ export class BoardView {
   /** Point the view at a new game state. Movement is animated; `snap` skips that. */
   update(state: GameState, snap = false): void {
     const L = this.level;
+    const open = gatesOpen(L, state);
     L.coords.forEach((_, i) => {
       const tile = this.tiles[i]!;
+      if (tile.gate) tile.gate.visible = !open;
+      if (tile.plateOn) {
+        const pressed = state.objects.some((o) => o.tile === i);
+        tile.plateOn.visible = pressed;
+        tile.plateOff!.visible = !pressed;
+      }
       const look = lookFor(L, state, i);
       if (look !== tile.shown || snap) {
         for (const [n, m] of tile.looks) m.visible = n === look;

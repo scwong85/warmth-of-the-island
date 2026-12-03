@@ -31,7 +31,8 @@ export function previewActions(level: Level, state: GameState, mode: Mode): Tile
     const tile = level.neighbors[state.player]![dir]!;
     if (tile < 0) continue;
     const type = mode === "walk" ? "move" : state.carried === 0 ? "take" : "give";
-    if (mode === "warmth" && level.tileKinds[tile] === "land") continue;
+    if (level.tileKinds[tile] === "rock") continue; // a boulder is obvious; a marker would only add noise
+    if (mode === "warmth" && level.tileKinds[tile] !== "water") continue;
     const next = step(level, state, { type, dir });
     if (!next) {
       out.push({ dir, tile, kind: "blocked", reason: explainRefusal(level, state, { type, dir })! });

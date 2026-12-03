@@ -176,7 +176,7 @@ function refresh(): void {
   const par = LEVEL_DEFS[index]?.par;
   $("win-moves").textContent =
     String(session.moves) +
-    (par ? (session.moves <= par ? " (a perfect run!)" : `, the shortest is ${par}`) : "") +
+    (par ? (session.moves <= par ? " ★★ A perfect run!" : ` ★☆ Solved. The shortest is ${par}: try for the second star`) : "") +
     (best !== null && best < session.moves ? `. Your best is ${best}` : "");
   $("win-next").style.display = hasNext ? "" : "none";
   // The win card appears a moment after the last move. Shown at once, it would land under the finger and the
@@ -640,7 +640,7 @@ function renderMenu(): void {
         ? `Finish level ${i} to open`
         : best === null
           ? `New · shortest ${def.par ?? "?"} moves`
-          : `Best ${best}${perfect ? " ★" : ""} · shortest ${def.par ?? "?"}`;
+          : `${perfect ? "★★ Perfect" : "★☆ Solved"} · best ${best} · shortest ${def.par ?? "?"}`;
       b.append(num, name, sub);
       b.addEventListener("click", () => openLevel(i));
       grid.append(b);

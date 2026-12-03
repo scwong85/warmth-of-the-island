@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { readdirSync, readFileSync } from "node:fs";
 import { LEVEL_DEFS } from "../src/levels.ts";
-import { isWon, loadLevel, solve, step, totalWarmth, type LevelDef } from "../src/rules/index.ts";
+import { analyze, firstMoves, isWon, loadLevel, solve, solveBfs, step, totalWarmth, type LevelDef } from "../src/rules/index.ts";
 
 /** Shortest solution for each level is the `par` in its JSON. If an edit changes it, check the level still teaches what it should. */
 const OPTIMAL: Record<string, number> = Object.fromEntries(LEVEL_DEFS.map((d) => [d.id, d.par ?? 0]));
@@ -67,5 +67,41 @@ describe("level 2 teaches reusing warmth", () => {
       s = step(level, s, a)!;
     }
     expect(early).toBe(true);
+  });
+});
+
+describe("the A* solver agrees with plain breadth-first search", () => {
+  for (const def of LEVEL_DEFS.filter((d) => (d.par ?? 0) <= 20)) {
+    it(`${def.id}: same par`, () => {
+      const level = loadLevel(def);
+      expect(solveBfs(level).solution!.length).toBe(solve(level).solution!.length);
+    });
+  }
+});
+
+describe("later levels take thinking, not just a short path", () => {
+  for (const id of ["level9", "level10"]) {
+    it(`${id}: few shortest plans and at least one first move that ruins the level`, () => {
+      const level = loadLevel(LEVEL_DEFS.find((d) => d.id === id)!);
+      const a = analyze(level);
+      expect(a.par).toBeGreaterThanOrEqual(30);
+      expect(a.optimalCount).toBeLessThanOrEqual(10);
+      expect(firstMoves(level, a.par!).some((m) => m.verdict === "dead")).toBe(true);
+    }, 120_000);
+  }
+
+  it("level 8 cannot be won without covering the plate", () => {
+    const def = LEVEL_DEFS.find((d) => d.id === "level8")!;
+    const level = loadLevel(def);
+    const plate = level.plates[0]!;
+    const sol = solve(level).solution!;
+    let s = level.initial;
+    let pressed = false;
+    for (const a of sol) {
+      s = step(level, s, a)!;
+      if (s.objects.some((o) => o.tile === plate)) pressed = true;
+    }
+    expect(pressed).toBe(true);
+    expect(isWon(level, s)).toBe(true);
   });
 });
