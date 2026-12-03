@@ -1,0 +1,203 @@
+import { describe, expect, it } from "vitest";
+import level1Def from "../levels/level1.json";
+import {
+  isWon,
+  legalMoves,
+  loadLevel,
+  neighbor,
+  hexKey,
+  solve,
+  step,
+  supports,
+  temperature,
+  totalWarmth,
+  DIRS,
+  type Action,
+  type GameState,
+  type Level,
+  type LevelDef,
+} from "../src/rules/index.ts";
+
+const def = level1Def as LevelDef;
+const level1 = loadLevel(def);
+
+/** Tile index by axial coordinate, for readable tests. */
+const T = (lv: Level, q: number, r: number): number =>
+  lv.coords.findIndex((c) => c.q === q && c.r === r);
+
+const run = (lv: Level, s: GameState, actions: [Action["type"], Action["dir"]][]): GameState => {
+  let cur = s;
+  for (const [type, dir] of actions) {
+    const n = step(lv, cur, { type, dir });
+    if (!n) throw new Error(`illegal ${type}:${dir}`);
+    cur = n;
+  }
+  return cur;
+};
+
+describe("hex", () => {
+  it("opposite directions cancel out", () => {
+    for (const d of DIRS) {
+      const there = neighbor({ q: 3, r: -2 }, d);
+      const back = neighbor(there, ((d + 3) % 6) as typeof d);
+      expect(hexKey(back)).toBe("3,-2");
+    }
+  });
+});
+
+describe("loadLevel", () => {
+  it("loads level 1 with warmth summing to zero", () => {
+    expect(totalWarmth(level1.initial)).toBe(0);
+  });
+
+  it("rejects a level whose warmth does not sum to zero", () => {
+    const bad: LevelDef = {
+      ...def,
+      tiles: def.tiles.map((t, i) => (i === 4 ? { ...t, offset: -1 } : t)),
+    };
+    expect(() => loadLevel(bad)).toThrow(/sum to zero/);
+  });
+
+  it("rejects offsets out of range and offsets on land", () => {
+    const tooHot = { ...def, tiles: def.tiles.map((t, i) => (i === 4 ? { ...t, offset: 2 } : t)) };
+    expect(() => loadLevel(tooHot)).toThrow(/out of range/);
+    const hotLand = { ...def, tiles: def.tiles.map((t, i) => (i === 0 ? { ...t, offset: 1 } : t)) };
+    expect(() => loadLevel(hotLand)).toThrow(/land/);
+  });
+});
+
+describe("warmth", () => {
+  const strait1 = T(level1, 1, 0);
+  const start = level1.initial;
+
+  it("winter base is 0, so untouched water is thin ice", () => {
+    expect(temperature(level1, start, strait1)).toBe(0);
+    expect(supports(level1, start, strait1, "player")).toBe(true);
+    expect(supports(level1, start, strait1, "stove")).toBe(false);
+  });
+
+  it("take makes thick ice and fills the stone", () => {
+    const s = run(level1, start, [["take", 1]]); // player (0,1) -> east-north is (1,0)
+    expect(s.offsets[strait1]).toBe(-1);
+    expect(s.carried).toBe(1);
+    expect(supports(level1, s, strait1, "stove")).toBe(true);
+    expect(totalWarmth(s)).toBe(0);
+  });
+
+  it("cannot take with a full stone or below thick ice", () => {
+    const s = run(level1, start, [["take", 1]]);
+    expect(step(level1, s, { type: "take", dir: 0 })).toBeNull(); // stone full
+    const empty = run(level1, s, [["give", 0]]); // give to (1,1)
+    expect(step(level1, empty, { type: "take", dir: 1 })).toBeNull(); // (1,0) already -1
+  });
+
+  it("cannot give with an empty stone or above +1", () => {
+    expect(step(level1, start, { type: "give", dir: 0 })).toBeNull();
+    const s = run(level1, start, [["take", 1], ["give", 0]]);
+    const again = run(level1, s, [["take", 5]]); // (0,2)
+    expect(step(level1, again, { type: "give", dir: 0 })).toBeNull(); // (1,1) already +1
+  });
+
+  it("cannot take from or give to land", () => {
+    expect(step(level1, start, { type: "take", dir: 3 })).toBeNull(); // (-1,1) is land
+    const full = run(level1, start, [["take", 1]]);
+    expect(step(level1, full, { type: "give", dir: 3 })).toBeNull();
+  });
+
+  it("cannot warm the tile that carries the stove", () => {
+    // thick-ice (1,0), push the stove onto it, then try to warm it from (-1,.. ) side
+    let s = run(level1, level1.initial, [
+      ["take", 1], // (1,0) thick, carried 1
+      ["give", 0], // park in bay (1,1)
+      ["move", 3], // (-1,1)
+      ["move", 2], // (-1,0)
+      ["move", 0], // push stove (0,0) -> (1,0)
+    ]);
+    expect(s.objects[0]!.tile).toBe(T(level1, 1, 0));
+    // the player at (0,0) holds an empty stone, so nothing can be given; take from (1,1)? not full-able
+    s = run(level1, s, [["move", 5]]); // back to (0,1)
+    s = run(level1, s, [["take", 0]]); // take from (1,1): now carried 1
+    expect(step(level1, s, { type: "give", dir: 1 })).toBeNull(); // (1,0) at -1 -> would reach 0 under stove
+  });
+});
+
+describe("movement", () => {
+  const start = level1.initial;
+
+  it("walks on thin ice and land but not open water", () => {
+    expect(step(level1, start, { type: "move", dir: 0 })).not.toBeNull(); // thin ice (1,1)
+    const opened = run(level1, start, [["take", 1], ["give", 0]]);
+    expect(step(level1, opened, { type: "move", dir: 0 })).toBeNull(); // (1,1) now open water
+  });
+
+  it("cannot leave the map", () => {
+    const s = run(level1, start, [["move", 3]]); // (-1,1)
+    expect(step(level1, s, { type: "move", dir: 3 })).toBeNull();
+  });
+
+  it("refuses to push the stove onto thin ice", () => {
+    const west = run(level1, start, [["move", 3], ["move", 2]]); // (-1,0)
+    // (1,0) is thin ice and the stove is heavy, so the push is refused
+    expect(step(level1, west, { type: "move", dir: 0 })).toBeNull();
+  });
+});
+
+describe("level 1", () => {
+  const result = solve(level1);
+
+  it("is solvable", () => {
+    expect(result.truncated).toBe(false);
+    expect(result.solution).not.toBeNull();
+  });
+
+  it("has a shortest solution of 15 actions", () => {
+    expect(result.solution!.length).toBe(15);
+  });
+
+  it("replays to a win with warmth conserved at every step", () => {
+    let s = level1.initial;
+    for (const a of result.solution!) {
+      const n = step(level1, s, a);
+      expect(n).not.toBeNull();
+      s = n!;
+      expect(totalWarmth(s)).toBe(0);
+    }
+    expect(isWon(level1, s)).toBe(true);
+  });
+
+  it("is not won at the start", () => {
+    expect(isWon(level1, level1.initial)).toBe(false);
+  });
+
+  it("is unsolvable when a strait tile is removed", () => {
+    const blocked: LevelDef = {
+      ...def,
+      tiles: def.tiles.filter((t) => !(t.q === 3 && t.r === 0)),
+    };
+    expect(solve(loadLevel(blocked)).solution).toBeNull();
+  });
+});
+
+describe("invariants", () => {
+  it("warmth sums to zero over thousands of random legal moves", () => {
+    // small deterministic PRNG so failures reproduce
+    let seed = 12345;
+    const rand = () => (seed = (seed * 1664525 + 1013904223) >>> 0) / 2 ** 32;
+    for (let run = 0; run < 200; run++) {
+      let s = level1.initial;
+      for (let i = 0; i < 100; i++) {
+        const moves = legalMoves(level1, s);
+        if (moves.length === 0) break;
+        s = moves[Math.floor(rand() * moves.length)]!.state;
+        expect(totalWarmth(s)).toBe(0);
+        for (const o of s.offsets) expect(o >= -1 && o <= 1).toBe(true);
+      }
+    }
+  });
+
+  it("step never mutates its input", () => {
+    const before = JSON.stringify(level1.initial);
+    for (const m of legalMoves(level1, level1.initial)) void m;
+    expect(JSON.stringify(level1.initial)).toBe(before);
+  });
+});

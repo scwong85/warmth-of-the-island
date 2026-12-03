@@ -1,0 +1,22 @@
+{
+  "id": "level1",
+  "name": "Grandmother's Stove",
+  "season": "winter",
+  "tiles": [
+    { "q": -1, "r": 0, "kind": "land" },
+    { "q": 0, "r": 0, "kind": "land" },
+    { "q": -1, "r": 1, "kind": "land" },
+    { "q": 0, "r": 1, "kind": "land" },
+    { "q": 1, "r": 0, "kind": "water" },
+    { "q": 2, "r": 0, "kind": "water" },
+    { "q": 3, "r": 0, "kind": "water" },
+    { "q": 4, "r": 0, "kind": "land" },
+    { "q": 1, "r": 1, "kind": "water" },
+    { "q": 0, "r": 2, "kind": "water" },
+    { "q": -1, "r": 2, "kind": "water" }
+  ],
+  "player": { "q": 0, "r": 1 },
+  "carried": 0,
+  "objects": [{ "id": "stove", "type": "stove", "q": 0, "r": 0 }],
+  "goal": { "object": "stove", "q": 4, "r": 0 }
+}

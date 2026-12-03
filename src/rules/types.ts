@@ -1,0 +1,56 @@
+import type { Dir } from "./hex.ts";
+
+/** Version 1 has winter only. Summer is added in milestone 5. */
+export type Season = "winter";
+
+export type TileKind = "land" | "water";
+export type ObjectType = "stove";
+
+/** Level file format (levels/*.json). */
+export interface LevelDef {
+  id: string;
+  name: string;
+  season: Season;
+  tiles: { q: number; r: number; kind: TileKind; offset?: number }[];
+  player: { q: number; r: number };
+  carried: 0 | 1;
+  objects: { id: string; type: ObjectType; q: number; r: number }[];
+  goal: { object: string; q: number; r: number };
+}
+
+/** Static, immutable level data. Tiles are addressed by index everywhere else. */
+export interface Level {
+  id: string;
+  name: string;
+  season: Season;
+  tileKinds: TileKind[];
+  coords: { q: number; r: number }[];
+  /** neighbors[tile][dir] is a tile index, or -1 when there is no tile. */
+  neighbors: number[][];
+  goalObject: string;
+  goalTile: number;
+  initial: GameState;
+}
+
+export interface GameObject {
+  id: string;
+  type: ObjectType;
+  tile: number;
+}
+
+/** Everything that changes during play. Never mutated: step() returns a new one. */
+export interface GameState {
+  player: number;
+  /** Warmth held in the warmstone: 0 or 1. */
+  carried: 0 | 1;
+  /** Per-tile temperature offset in -1..1. Land tiles stay 0. */
+  offsets: number[];
+  objects: GameObject[];
+}
+
+export type ActionType = "move" | "take" | "give";
+
+export interface Action {
+  type: ActionType;
+  dir: Dir;
+}
