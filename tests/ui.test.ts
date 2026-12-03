@@ -95,3 +95,23 @@ describe("interpretKey", () => {
     expect(key("KeyR", { ctrlKey: true })).toBeNull();
   });
 });
+
+import { pointerAction, toggleMode } from "../src/ui/pointer.ts";
+
+describe("pointerAction", () => {
+  it("left click or tap follows the mode", () => {
+    expect(pointerAction(0, "walk")).toBe("move");
+    expect(pointerAction(0, "warmth")).toBe("transfer");
+  });
+
+  it("right click always transfers, other buttons do nothing", () => {
+    expect(pointerAction(2, "walk")).toBe("transfer");
+    expect(pointerAction(2, "warmth")).toBe("transfer");
+    expect(pointerAction(1, "walk")).toBeNull();
+  });
+
+  it("toggles between the two modes", () => {
+    expect(toggleMode("walk")).toBe("warmth");
+    expect(toggleMode("warmth")).toBe("walk");
+  });
+});

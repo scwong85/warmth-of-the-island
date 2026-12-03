@@ -2,59 +2,119 @@
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta name="theme-color" content="#dfe8ee" />
     <title>Warmth of the Islands</title>
     <style>
-      :root { --ink: #24323d; --paper: #f6f1e7; --accent: #c4552d; }
-      * { box-sizing: border-box; }
-      html, body { margin: 0; height: 100%; font-family: system-ui, sans-serif; color: var(--ink); background: #dfe8ee; }
+      :root {
+        --ink: #24323d;
+        --paper: #f6f1e7;
+        --line: #b9ad95;
+        --warm: #e8a23a;
+        --safe-l: env(safe-area-inset-left, 0px);
+        --safe-r: env(safe-area-inset-right, 0px);
+        --safe-t: env(safe-area-inset-top, 0px);
+        --safe-b: env(safe-area-inset-bottom, 0px);
+      }
+      * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+      html, body { margin: 0; height: 100%; overflow: hidden; overscroll-behavior: none; font-family: system-ui, sans-serif; color: var(--ink); background: #dfe8ee; }
       #app { position: fixed; inset: 0; }
-      canvas { width: 100%; height: 100%; display: block; }
-      .panel { position: absolute; background: rgba(246, 241, 231, 0.92); border-radius: 10px; padding: 12px 16px; box-shadow: 0 2px 8px rgba(0,0,0,.15); }
-      #top { top: 12px; left: 12px; }
-      #top h1 { margin: 0 0 2px; font-size: 18px; }
-      #top .sub { font-size: 14px; opacity: .8; }
-      #buttons { margin-top: 8px; display: flex; gap: 8px; }
-      button { font: inherit; padding: 6px 12px; border: 1px solid #b9ad95; border-radius: 6px; background: #fff; color: var(--ink); cursor: pointer; }
+      canvas { width: 100%; height: 100%; display: block; touch-action: none; user-select: none; -webkit-user-select: none; }
+      .panel { position: absolute; background: rgba(246, 241, 231, 0.94); border-radius: 10px; padding: 10px 14px; box-shadow: 0 2px 8px rgba(0,0,0,.15); }
+      button { font: inherit; min-height: 44px; padding: 6px 12px; border: 1px solid var(--line); border-radius: 8px; background: #fff; color: var(--ink); cursor: pointer; touch-action: manipulation; }
       button:hover { background: #fff7e8; }
       button:disabled { opacity: .45; cursor: default; }
-      #help { bottom: 12px; left: 12px; font-size: 13px; line-height: 1.5; max-width: 340px; }
-      #help kbd { background: #fff; border: 1px solid #b9ad95; border-radius: 4px; padding: 0 5px; font-size: 12px; }
-      #status { position: absolute; top: 14px; left: 50%; transform: translateX(-50%); padding: 6px 14px; border-radius: 16px; background: var(--ink); color: #fff; font-size: 14px; opacity: 0; transition: opacity .25s; pointer-events: none; }
-      #status.show { opacity: 1; }
-      #win { inset: 0; margin: auto; width: 340px; height: fit-content; text-align: center; display: none; }
-      #win.show { display: block; }
-      #win h2 { margin: 0 0 6px; }
-      #win p { margin: 4px 0 12px; }
-      #stone { margin-top: 6px; font-size: 14px; }
+      kbd { background: #fff; border: 1px solid var(--line); border-radius: 4px; padding: 0 5px; font-size: 12px; }
+
+      #top { top: calc(10px + var(--safe-t)); left: calc(10px + var(--safe-l)); width: 190px; }
+      #top h1 { margin: 0 0 2px; font-size: 16px; }
+      #top .sub { font-size: 13px; opacity: .85; }
+      #stone { margin-top: 6px; font-size: 13px; }
       #stone b { display: inline-block; width: 12px; height: 12px; border-radius: 50%; background: #ccc; vertical-align: -1px; margin-right: 4px; }
       #stone.full b { background: #ffb347; }
+
+      #controls { position: absolute; right: calc(10px + var(--safe-r)); top: 50%; transform: translateY(-50%); width: 124px; display: flex; flex-direction: column; gap: 8px; }
+      #mode { min-height: 64px; line-height: 1.2; font-weight: 600; background: #fff; border: 2px solid var(--ink); }
+      #mode small { display: block; font-weight: 400; font-size: 11px; opacity: .75; }
+      #mode.warmth { background: var(--warm); border-color: #8a5a10; }
+
+      #status { position: absolute; top: calc(12px + var(--safe-t)); left: 50%; transform: translateX(-50%); padding: 6px 14px; border-radius: 16px; background: var(--ink); color: #fff; font-size: 14px; opacity: 0; transition: opacity .25s; pointer-events: none; white-space: nowrap; }
+      #status.show { opacity: 1; }
+
+      .card { inset: 0; margin: auto; width: min(440px, calc(100vw - 24px)); height: fit-content; max-height: calc(100dvh - 24px); overflow: auto; display: none; line-height: 1.45; font-size: 14px; }
+      .card.show { display: block; }
+      .card h2 { margin: 0 0 6px; font-size: 18px; }
+      .card p { margin: 6px 0; }
+      .card .row { display: flex; gap: 8px; margin-top: 10px; }
+      .card .row button { flex: 1; }
+      #win { text-align: center; }
+
+      .mouse-only { display: inline; }
+      .touch-only { display: none; }
+      @media (pointer: coarse) {
+        .mouse-only { display: none; }
+        .touch-only { display: inline; }
+      }
+      @media (max-height: 500px) {
+        .panel { padding: 8px 12px; }
+        #top h1 { font-size: 14px; }
+        #controls { gap: 6px; }
+        #mode { min-height: 56px; }
+        .card { font-size: 13px; line-height: 1.35; }
+      }
+
+      #rotate { position: fixed; inset: 0; z-index: 100; display: none; align-items: center; justify-content: center; flex-direction: column; gap: 14px; background: #24323d; color: #fff; text-align: center; padding: 24px; font-size: 18px; }
+      #rotate .phone { width: 56px; height: 34px; border: 3px solid #fff; border-radius: 6px; animation: turn 2.4s ease-in-out infinite; }
+      @keyframes turn { 0%, 30% { transform: rotate(-90deg); } 70%, 100% { transform: rotate(0deg); } }
+      @media (orientation: portrait) and (pointer: coarse) { #rotate { display: flex; } }
     </style>
   </head>
   <body>
     <div id="app"><canvas id="board"></canvas></div>
+
     <div id="top" class="panel">
       <h1>Warmth of the Islands</h1>
       <div class="sub"><span id="level-name"></span> · <span id="moves">0</span> moves</div>
       <div id="stone"><b></b><span id="stone-text">Warmstone empty</span></div>
-      <div id="buttons">
-        <button id="undo" type="button">Undo (U)</button>
-        <button id="restart" type="button">Restart (R)</button>
-      </div>
     </div>
+
+    <div id="controls">
+      <button id="mode" type="button" aria-pressed="false">
+        <span id="mode-name">Walk</span>
+        <small>tap to switch</small>
+      </button>
+      <button id="undo" type="button">Undo</button>
+      <button id="restart" type="button">Restart</button>
+      <button id="help-btn" type="button">How to play</button>
+    </div>
+
     <div id="status"></div>
-    <div id="help" class="panel">
-      <b>Goal:</b> get the stove onto the gold ring.<br />
-      <b>Click</b> a neighbouring tile to walk or push. <b>Right-click</b> one to take or give warmth.<br />
-      Keys: <kbd>Q</kbd> <kbd>E</kbd> <kbd>A</kbd> <kbd>D</kbd> <kbd>Z</kbd> <kbd>C</kbd> move, with <kbd>Shift</kbd> take/give.<br />
-      Pale ice carries the stove, light blue ice only you, dark water nothing.
+
+    <div id="intro" class="card panel">
+      <h2>Grandmother's stove</h2>
+      <p><b>Goal:</b> get the dark stove onto the gold ring.</p>
+      <p>
+        <span class="touch-only">Tap a next-door tile to walk, or to push the stove.</span>
+        <span class="mouse-only">Click a next-door tile to walk, or to push the stove.</span>
+        Warmth is only moved, never made: pick it up from one tile and put it down on another.
+        <span class="touch-only">Press the <b>Walk</b> button to switch to <b>Warmth</b>, then tap a next-door tile to take warmth from it, or give the warmth you carry.</span>
+        <span class="mouse-only">Right-click a next-door tile (or press <kbd>Shift</kbd> + a key) to take warmth from it, or give the warmth you carry.</span>
+      </p>
+      <p>Cold tiles turn to pale ice that holds the stove. Light-blue ice holds only you. Dark water holds nothing.</p>
+      <p class="mouse-only">Keys: <kbd>Q</kbd> <kbd>E</kbd> <kbd>A</kbd> <kbd>D</kbd> <kbd>Z</kbd> <kbd>C</kbd> move, <kbd>U</kbd> undo, <kbd>R</kbd> restart.</p>
+      <div class="row"><button id="intro-ok" type="button">Got it</button></div>
     </div>
-    <div id="win" class="panel">
+
+    <div id="win" class="card panel">
       <h2>The stove is across!</h2>
       <p>Done in <span id="win-moves">0</span> moves.</p>
-      <button id="win-undo" type="button">Undo last move</button>
-      <button id="win-restart" type="button">Play again</button>
+      <div class="row">
+        <button id="win-undo" type="button">Undo last move</button>
+        <button id="win-restart" type="button">Play again</button>
+      </div>
     </div>
+
+    <div id="rotate"><div class="phone"></div>Turn your phone sideways to play</div>
     <script type="module" src="/src/main.ts"></script>
   </body>
 </html>

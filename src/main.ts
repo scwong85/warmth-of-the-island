@@ -4,12 +4,14 @@ import { loadLevel } from "./rules/game.ts";
 import type { LevelDef } from "./rules/types.ts";
 import { BoardView } from "./render/board.ts";
 import { interpretKey } from "./ui/keys.ts";
+import { pointerAction, toggleMode, type Mode } from "./ui/pointer.ts";
 import { Session } from "./ui/session.ts";
 
 const level = loadLevel(level1Def as LevelDef);
 const session = new Session(level);
 const canvas = document.getElementById("board") as HTMLCanvasElement;
 const view = new BoardView(canvas, level);
+let mode: Mode = "walk";
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 const statusEl = $("status");
@@ -29,16 +31,26 @@ function refresh(): void {
   const full = session.state.carried === 1;
   $("stone").classList.toggle("full", full);
   $("stone-text").textContent = full ? "Warmstone full" : "Warmstone empty";
+  const warmth = mode === "warmth";
+  $("mode").classList.toggle("warmth", warmth);
+  $("mode").setAttribute("aria-pressed", String(warmth));
+  $("mode-name").textContent = warmth ? (full ? "Give warmth" : "Take warmth") : "Walk";
   ($("undo") as HTMLButtonElement).disabled = session.moves === 0;
   ($("restart") as HTMLButtonElement).disabled = session.moves === 0;
   $("win-moves").textContent = String(session.moves);
   $("win").classList.toggle("show", session.won);
 }
 
+function hideIntro(): void {
+  $("intro").classList.remove("show");
+}
+
 function act(kind: "move" | "transfer", dir: Dir): void {
   const ok = kind === "move" ? session.move(dir) : session.transfer(dir);
-  if (ok) refresh();
-  else say(session.won ? "Level complete" : "Can't do that");
+  if (ok) {
+    hideIntro();
+    refresh();
+  } else say(session.won ? "Level complete" : "Can't do that");
 }
 
 function undo(): void {
@@ -47,6 +59,12 @@ function undo(): void {
 
 function restart(): void {
   if (session.restart()) refresh();
+}
+
+function setMode(next: Mode): void {
+  mode = next;
+  view.setHover(-1);
+  refresh();
 }
 
 window.addEventListener("keydown", (e) => {
@@ -59,30 +77,58 @@ window.addEventListener("keydown", (e) => {
   else act(cmd.kind, cmd.dir);
 });
 
-/** Direction from the player to a clicked tile, if it is a neighbour. */
+/** Direction from the player to a tapped tile, if it is a neighbour. */
 function dirTo(tile: number): Dir | null {
   const d = DIRS.find((dir) => level.neighbors[session.state.player]![dir] === tile);
   return d === undefined ? null : d;
 }
 
 canvas.addEventListener("pointermove", (e) => {
+  if (e.pointerType !== "mouse") return;
   const tile = view.pickTile(e.clientX, e.clientY);
-  view.setHover(tile >= 0 && dirTo(tile) !== null ? tile : -1);
+  view.setHover(tile >= 0 && dirTo(tile) !== null ? tile : -1, mode === "warmth");
 });
 canvas.addEventListener("pointerleave", () => view.setHover(-1));
 canvas.addEventListener("pointerdown", (e) => {
-  if (e.button !== 0 && e.button !== 2) return;
+  const action = pointerAction(e.button, mode);
+  if (!action) return;
   const tile = view.pickTile(e.clientX, e.clientY);
   if (tile < 0) return;
   const dir = dirTo(tile);
   if (dir === null) return say("Too far away");
-  act(e.button === 0 ? "move" : "transfer", dir);
+  act(action, dir);
 });
 canvas.addEventListener("contextmenu", (e) => e.preventDefault());
 
+$("mode").addEventListener("click", () => setMode(toggleMode(mode)));
 $("undo").addEventListener("click", undo);
 $("restart").addEventListener("click", restart);
 $("win-undo").addEventListener("click", undo);
 $("win-restart").addEventListener("click", restart);
+$("help-btn").addEventListener("click", () => $("intro").classList.add("show"));
+$("intro-ok").addEventListener("click", hideIntro);
+
+/** Keep the board clear of the HUD: fit it between the info panel and the buttons. */
+function fitBoard(): void {
+  const gap = 10;
+  const left = $("top").getBoundingClientRect().right + gap;
+  const right = window.innerWidth - $("controls").getBoundingClientRect().left + gap;
+  view.setInsets({ left, right, top: 0, bottom: 0 });
+}
+window.addEventListener("resize", fitBoard);
+window.addEventListener("orientationchange", fitBoard);
+
+// Test hook for the Playwright check (?test): where tiles are on screen.
+if (new URLSearchParams(location.search).has("test")) {
+  (window as unknown as Record<string, unknown>).__game = {
+    tiles: () => level.coords.map((_, i) => view.tileToClient(i)),
+    neighbor: (dir: Dir) => {
+      const t = level.neighbors[session.state.player]![dir]!;
+      return t < 0 ? null : view.tileToClient(t);
+    },
+  };
+}
 
 refresh();
+fitBoard();
+$("intro").classList.add("show");

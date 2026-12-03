@@ -1,89 +1,159 @@
-// Plays level 1 in a headless browser using the solver's solution, checks the UI,
-// and saves screenshots to previews/. Usage: npm run screenshot
-const { chromium } = require("playwright");
+// Browser check with Playwright. Plays level 1 with the solver's solution on desktop
+// (keyboard + mouse) and on landscape phones (taps only), asserts the UI, and writes
+// screenshots to previews/. Usage: npm run screenshot
+const { chromium, devices } = require("playwright");
 const { spawn, execSync } = require("node:child_process");
 const path = require("node:path");
 
+const ROOT = path.join(__dirname, "..");
 const PORT = 5199;
-const OUT = path.join(__dirname, "..", "previews");
+const URL = `http://localhost:${PORT}/?test`;
+const OUT = path.join(ROOT, "previews");
 const LETTER = { 0: "d", 1: "e", 2: "q", 3: "a", 4: "z", 5: "c" };
+const problems = [];
+const check = (cond, msg) => { if (!cond) problems.push(msg); };
 
 function solution() {
-  const out = execSync("npm run -s solve -- levels/level1.json", { cwd: path.join(__dirname, "..") }).toString();
+  const out = execSync("npm run -s solve -- levels/level1.json", { cwd: ROOT }).toString();
   return out.trim().split("\n").pop().split(" ").map((s) => s.split(":"));
 }
 
-async function main() {
-  const server = spawn(process.execPath, [path.join(__dirname, "..", "node_modules", "vite", "bin", "vite.js"), "--port", String(PORT), "--strictPort"], {
-    cwd: path.join(__dirname, ".."),
-    stdio: "pipe",
+async function open(browser, contextOptions, label) {
+  const context = await browser.newContext(contextOptions);
+  const page = await context.newPage();
+  page.on("console", (m) => { if (m.type() === "error") problems.push(`${label} console: ${m.text()}`); });
+  page.on("pageerror", (e) => problems.push(`${label} pageerror: ${e.message}`));
+  await page.goto(URL);
+  await page.waitForTimeout(800);
+  return { context, page };
+}
+
+const movesOf = async (page) => Number(await page.textContent("#moves"));
+
+async function desktop(browser, steps) {
+  const { context, page } = await open(browser, { viewport: { width: 1100, height: 700 } }, "desktop");
+  check(await page.isVisible("#intro"), "desktop: intro card should show on load");
+  await page.screenshot({ path: path.join(OUT, "m2-intro.png") });
+  await page.click("#intro-ok");
+  check(!(await page.isVisible("#intro")), "desktop: intro should close");
+  await page.screenshot({ path: path.join(OUT, "m2-start.png") });
+  check((await movesOf(page)) === 0, "desktop: moves should start at 0");
+
+  for (let i = 0; i < steps.length; i++) {
+    const [type, dir] = steps[i];
+    const key = LETTER[dir];
+    await page.keyboard.press(type === "move" ? key : "Shift+" + key.toUpperCase());
+    await page.waitForTimeout(60);
+    if (i === 7) {
+      await page.waitForTimeout(400);
+      await page.screenshot({ path: path.join(OUT, "m2-mid.png") });
+    }
+  }
+  await page.waitForTimeout(600);
+  check((await movesOf(page)) === steps.length, `desktop: moves should be ${steps.length}`);
+  check(await page.isVisible("#win"), "desktop: win panel should show");
+  await page.screenshot({ path: path.join(OUT, "m2-win.png") });
+
+  await page.keyboard.press("u");
+  check((await movesOf(page)) === steps.length - 1, "desktop: undo should remove one move");
+  check(!(await page.isVisible("#win")), "desktop: win panel should hide after undo");
+  await page.keyboard.press("r");
+  check((await movesOf(page)) === 0, "desktop: restart should reset moves");
+
+  for (let i = 0; i < 4; i++) await page.keyboard.press("d");
+  check((await page.textContent("#status")).includes("Can't"), "desktop: illegal move should show a message");
+  await page.keyboard.press("r");
+
+  // mouse: right-click takes, left-click walks, a distant click is rejected
+  const at = async (fn) => page.evaluate(fn);
+  const ne = await at(() => window.__game.neighbor(1));
+  await page.mouse.click(ne.x, ne.y, { button: "right" });
+  check((await page.textContent("#stone-text")).includes("full"), "desktop: right-click should take warmth");
+  const east = await at(() => window.__game.neighbor(0));
+  await page.mouse.click(east.x, east.y);
+  check((await movesOf(page)) === 2, "desktop: left-click should walk");
+  const far = (await at(() => window.__game.tiles()))[7];
+  await page.mouse.click(far.x, far.y);
+  check((await page.textContent("#status")).includes("far"), "desktop: far click should say so");
+  check((await movesOf(page)) === 2, "desktop: far click should not count");
+  await context.close();
+}
+
+async function phone(browser, deviceName, steps, shot) {
+  const label = deviceName;
+  const { context, page } = await open(browser, { ...devices[deviceName] }, label);
+  const vp = page.viewportSize();
+  check(vp.width > vp.height, `${label}: should be landscape`);
+  check(!(await page.isVisible("#rotate")), `${label}: rotate prompt must be hidden in landscape`);
+  check(await page.isVisible("#intro"), `${label}: intro card should show`);
+  check(await page.evaluate(() => matchMedia("(pointer: coarse)").matches), `${label}: expected a coarse pointer`);
+  check(await page.isVisible(".touch-only"), `${label}: touch wording should show`);
+  await page.screenshot({ path: path.join(OUT, `m2-${shot}-intro.png`) });
+  await page.tap("#intro-ok");
+  check(!(await page.isVisible("#intro")), `${label}: intro should close on tap`);
+
+  // controls are big enough and on screen
+  for (const id of ["#mode", "#undo", "#restart", "#help-btn"]) {
+    const b = await page.locator(id).boundingBox();
+    check(b && b.height >= 44 && b.width >= 44, `${label}: ${id} is smaller than 44px`);
+    check(b && b.x >= 0 && b.y >= 0 && b.x + b.width <= vp.width && b.y + b.height <= vp.height, `${label}: ${id} is off screen`);
+  }
+  // every tile is on screen and not under a HUD panel
+  const panels = await page.evaluate(() => ["#top", "#controls"].map((s) => { const r = document.querySelector(s).getBoundingClientRect(); return { l: r.left, t: r.top, r: r.right, b: r.bottom }; }));
+  const tiles = await page.evaluate(() => window.__game.tiles());
+  tiles.forEach((t, i) => {
+    check(t.x > 30 && t.x < vp.width - 30 && t.y > 30 && t.y < vp.height - 30, `${label}: tile ${i} is off screen (${Math.round(t.x)},${Math.round(t.y)})`);
+    for (const p of panels) check(!(t.x > p.l - 20 && t.x < p.r + 20 && t.y > p.t - 20 && t.y < p.b + 20), `${label}: tile ${i} is covered by a panel`);
   });
+  // tile spacing gives a usable tap target (flat width of a hex in px)
+  const gap = Math.abs(tiles[0].x - tiles[1].x) - 0; // tiles 0 and 1 are neighbours in a row
+  check(gap >= 44, `${label}: tiles are only ${Math.round(gap)}px apart`);
+  await page.screenshot({ path: path.join(OUT, `m2-${shot}-start.png`) });
+
+  // play the whole level by tapping only
+  const isWarmth = () => page.$eval("#mode", (b) => b.classList.contains("warmth"));
+  for (let i = 0; i < steps.length; i++) {
+    const [type, dir] = steps[i];
+    const want = type === "move" ? false : true;
+    if ((await isWarmth()) !== want) await page.tap("#mode");
+    const p = await page.evaluate((d) => window.__game.neighbor(d), Number(dir));
+    await page.touchscreen.tap(p.x, p.y);
+    await page.waitForTimeout(60);
+    check((await movesOf(page)) === i + 1, `${label}: tap ${i + 1} (${type}:${dir}) was not accepted`);
+    if (problems.length > 20) break;
+  }
+  await page.waitForTimeout(600);
+  check(await page.isVisible("#win"), `${label}: win panel should show after tapping the solution`);
+  await page.screenshot({ path: path.join(OUT, `m2-${shot}-win.png`) });
+  await page.tap("#win-undo");
+  check((await movesOf(page)) === steps.length - 1, `${label}: undo button should work by tap`);
+  await page.tap("#restart");
+  check((await movesOf(page)) === 0, `${label}: restart button should work by tap`);
+  await page.tap("#help-btn");
+  check(await page.isVisible("#intro"), `${label}: help button should reopen the intro`);
+  await context.close();
+}
+
+async function portrait(browser) {
+  const { context, page } = await open(browser, { ...devices["iPhone 13"] }, "portrait");
+  check(await page.isVisible("#rotate"), "portrait: rotate prompt should show");
+  await page.screenshot({ path: path.join(OUT, "m2-phone-portrait.png") });
+  await context.close();
+}
+
+async function main() {
+  const server = spawn(process.execPath, [path.join(ROOT, "node_modules", "vite", "bin", "vite.js"), "--port", String(PORT), "--strictPort"], { cwd: ROOT, stdio: "pipe" });
   await new Promise((resolve, reject) => {
     const t = setTimeout(() => reject(new Error("vite did not start")), 30000);
-    server.stdout.on("data", (d) => {
-      if (String(d).includes("Local")) { clearTimeout(t); resolve(); }
-    });
+    server.stdout.on("data", (d) => { if (String(d).includes("Local")) { clearTimeout(t); resolve(); } });
   });
-
-  const browser = await chromium.launch({
-    args: ["--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist"],
-  });
-  const problems = [];
+  const browser = await chromium.launch({ args: ["--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist"] });
   try {
-    const page = await browser.newPage({ viewport: { width: 1100, height: 700 }, deviceScaleFactor: 1 });
-    page.on("console", (m) => { if (m.type() === "error") problems.push("console: " + m.text()); });
-    page.on("pageerror", (e) => problems.push("pageerror: " + e.message));
-    await page.goto(`http://localhost:${PORT}/`);
-    await page.waitForTimeout(800);
-    const moves = async () => Number(await page.textContent("#moves"));
-    const check = (cond, msg) => { if (!cond) problems.push(msg); };
-
-    await page.screenshot({ path: path.join(OUT, "m2-start.png") });
-    check((await moves()) === 0, "moves should start at 0");
-
     const steps = solution();
-    for (let i = 0; i < steps.length; i++) {
-      const [type, dir] = steps[i];
-      const key = LETTER[dir];
-      await page.keyboard.press(type === "move" ? key : "Shift+" + key.toUpperCase());
-      await page.waitForTimeout(60);
-      if (i === 7) {
-        await page.waitForTimeout(400);
-        await page.screenshot({ path: path.join(OUT, "m2-mid.png") });
-      }
-    }
-    await page.waitForTimeout(600);
-    check((await moves()) === steps.length, `moves should be ${steps.length}, got ${await moves()}`);
-    check(await page.isVisible("#win"), "win overlay should be visible");
-    await page.screenshot({ path: path.join(OUT, "m2-win.png") });
-
-    // undo from the win screen, then restart
-    await page.keyboard.press("u");
-    check((await moves()) === steps.length - 1, "undo should remove one move");
-    check(!(await page.isVisible("#win")), "win overlay should hide after undo");
-    await page.keyboard.press("r");
-    check((await moves()) === 0, "restart should reset moves");
-
-    // refused action shows a message and does not count
-    await page.keyboard.press("d"); // east of start: legal (thin ice) - then walk into the void
-    await page.keyboard.press("d");
-    await page.keyboard.press("d");
-    await page.keyboard.press("d");
-    check((await page.textContent("#status")).includes("Can't"), "illegal move should show a message");
-
-    // mouse (positions measured from the start screenshot at 1100x700)
-    await page.keyboard.press("r");
-    await page.mouse.click(481, 245, { button: "right" }); // strait tile NE of the player: take
-    await page.waitForTimeout(100);
-    check((await page.textContent("#stone-text")).includes("full"), "right-click should take warmth");
-    check((await moves()) === 1, "right-click take should count one move");
-    await page.mouse.click(550, 340); // thin-ice bay tile east of the player: move onto it
-    await page.waitForTimeout(100);
-    check((await moves()) === 2, "left-click should walk onto the neighbouring tile");
-    await page.mouse.click(890, 240); // far shore: not adjacent
-    await page.waitForTimeout(100);
-    check((await page.textContent("#status")).includes("far"), "clicking a distant tile should say so");
-    check((await moves()) === 2, "distant click should not count as a move");
+    await desktop(browser, steps);
+    await phone(browser, "iPhone 13 landscape", steps, "phone");
+    await phone(browser, "Pixel 7 landscape", steps, "pixel");
+    await portrait(browser);
   } finally {
     await browser.close();
     server.kill();
@@ -94,7 +164,7 @@ async function main() {
     console.error("PROBLEMS:\n" + problems.join("\n"));
     process.exit(1);
   }
-  console.log("ok: played the solution, win overlay, undo and restart verified. Screenshots in previews/");
+  console.log("ok: desktop keyboard+mouse and landscape-phone tap playthroughs pass. Screenshots in previews/");
 }
 
 main().then(() => process.exit(0)).catch((e) => { console.error(e); process.exit(1); });

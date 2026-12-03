@@ -49,6 +49,7 @@ export class BoardView {
     tileHeights: [] as number[],
     tileColors: [] as THREE.Color[],
   };
+  private insets = { left: 0, right: 0, top: 0, bottom: 0 };
   private raf = 0;
   private last = performance.now();
 
@@ -77,7 +78,7 @@ export class BoardView {
     const box = new THREE.Box3();
     level.coords.forEach((c) => box.expandByPoint(hexToWorld(c.q, c.r)));
     box.getCenter(this.center);
-    this.extent = { x: box.max.x - box.min.x + 2 * SQRT3, z: box.max.z - box.min.z + 3 };
+    this.extent = { x: box.max.x - box.min.x + 1.5 * SQRT3, z: box.max.z - box.min.z + 3 };
 
     // goal marker: a flat ring on the goal tile
     const goalPos = hexToWorld(level.coords[level.goalTile]!.q, level.coords[level.goalTile]!.r);
@@ -189,12 +190,13 @@ export class BoardView {
     return hit ? this.tiles.findIndex((t) => t.mesh === hit.object) : -1;
   }
 
-  /** Highlight a tile, or pass -1 to clear. */
-  setHover(tile: number): void {
+  /** Highlight a tile, or pass -1 to clear. Warmth mode uses the warmth colour. */
+  setHover(tile: number, warmth = false): void {
     if (tile < 0) {
       this.hoverRing.visible = false;
       return;
     }
+    (this.hoverRing.material as THREE.MeshBasicMaterial).color.set(warmth ? COLORS.warmth : COLORS.hover);
     const c = this.level.coords[tile]!;
     const p = hexToWorld(c.q, c.r);
     this.hoverRing.position.set(p.x, this.targets.tileHeights[tile]! + 0.02, p.z);
@@ -212,18 +214,45 @@ export class BoardView {
     t.material.color.copy(t.color);
   }
 
+  /** Screen area (in CSS px) covered by HUD panels. The board is fitted into the rest. */
+  setInsets(insets: { left: number; right: number; top: number; bottom: number }): void {
+    this.insets = insets;
+    this.resize();
+  }
+
+  /** Where the middle of a tile's top face is on screen, in client pixels. */
+  tileToClient(tile: number): { x: number; y: number } {
+    const c = this.level.coords[tile]!;
+    const p = hexToWorld(c.q, c.r);
+    p.y = this.targets.tileHeights[tile]!;
+    p.project(this.camera);
+    const rect = this.canvas.getBoundingClientRect();
+    return {
+      x: rect.left + ((p.x + 1) / 2) * rect.width,
+      y: rect.top + ((1 - p.y) / 2) * rect.height,
+    };
+  }
+
   private resize = (): void => {
     const w = this.canvas.clientWidth || 1;
     const h = this.canvas.clientHeight || 1;
     this.renderer.setSize(w, h, false);
-    const aspect = w / h;
-    // Fixed angled view: from the south, tilted down. Fit the whole board.
+    const { left, right, top, bottom } = this.insets;
+    const usableW = Math.max(w - left - right, 1);
+    const usableH = Math.max(h - top - bottom, 1);
+    // Fixed angled view: from the south, tilted down. Fit the whole board in the free area.
     const tilt = Math.atan2(10, 7);
-    const needH = Math.max(this.extent.x / aspect, this.extent.z / Math.sin(tilt) + 1.5);
-    this.camera.left = (-needH * aspect) / 2;
-    this.camera.right = (needH * aspect) / 2;
-    this.camera.top = needH / 2;
-    this.camera.bottom = -needH / 2;
+    const needZ = this.extent.z / Math.sin(tilt) + 1.5;
+    const u = Math.max(this.extent.x / usableW, needZ / usableH); // world units per pixel
+    const W = u * w;
+    const H = u * h;
+    // shift the frustum so the board centre lands in the middle of the free area
+    const dx = (left + usableW / 2 - w / 2) * u;
+    const dy = (top + usableH / 2 - h / 2) * u;
+    this.camera.left = -W / 2 - dx;
+    this.camera.right = W / 2 - dx;
+    this.camera.top = H / 2 + dy;
+    this.camera.bottom = -H / 2 + dy;
     this.camera.position.set(this.center.x, 10, this.center.z + 7);
     this.camera.lookAt(this.center);
     this.camera.updateProjectionMatrix();

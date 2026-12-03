@@ -26,6 +26,22 @@ Plays the solver's 15-action solution by keyboard and checks that:
 
 Screenshots: `previews/m2-start.png`, `m2-mid.png`, `m2-win.png`.
 
+## Mobile (added after the first pass)
+
+The design doc listed mobile controls as out of scope for version 1. They were added so the milestone 3 playtest can happen on phones.
+
+- **Landscape only:** portrait on a touch device shows a "turn your phone sideways" screen. The browser cannot force rotation.
+- **Walk / Warmth button:** a large button switches what a tap does. In Warmth mode it reads "Take warmth" or "Give warmth" depending on the stone. Desktop keeps right-click and Shift+key.
+- **Layout:** info panel at top left, buttons stacked at the right, and the board fitted between them. Buttons are at least 44px. The page does not scroll or zoom, and notch safe areas are respected.
+- **Intro card:** a short how-to on load, with touch or mouse wording. "How to play" reopens it.
+- **Check:** iPhone 13 and Pixel 7 landscape emulations play the full solution by taps only. They also assert that every tile is on screen and not under a panel, and that the portrait prompt shows.
+
+Not tested on real phones: real touch feel, browser toolbars changing the viewport height, and iOS Safari specifics. Emulation is not the real thing, so the milestone 3 playtest is the first real check.
+
+## Hosting
+
+`.github/workflows/pages.yml` runs typecheck, tests and the build on every push to `main`, then deploys `dist/` to GitHub Pages. It needs the repository to allow Pages, with Source set to GitHub Actions. This session could not run the workflow, so its first real run is untested.
+
 ## Structure added
 
 - `src/ui/session.ts`: current state plus undo stack, no DOM. Unit tested, including playing the solution and undoing out of a win.
