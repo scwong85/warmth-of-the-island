@@ -1,6 +1,7 @@
 {
   "id": "level2",
   "name": "The Far Pier",
+  "par": 24,
   "season": "winter",
   "tiles": [
     {

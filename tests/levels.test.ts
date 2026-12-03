@@ -3,16 +3,16 @@ import { readdirSync, readFileSync } from "node:fs";
 import { LEVEL_DEFS } from "../src/levels.ts";
 import { isWon, loadLevel, solve, step, totalWarmth, type LevelDef } from "../src/rules/index.ts";
 
-/** Shortest solution for each level. If a level edit changes this, check the level still teaches what it should. */
-const OPTIMAL: Record<string, number> = { level1: 15, level2: 24 };
+/** Shortest solution for each level is the `par` in its JSON. If an edit changes it, check the level still teaches what it should. */
+const OPTIMAL: Record<string, number> = Object.fromEntries(LEVEL_DEFS.map((d) => [d.id, d.par ?? 0]));
 
 describe("every level", () => {
   const files = readdirSync("levels").filter((f) => f.endsWith(".json"));
 
-  it("is registered in src/levels.ts and has a recorded optimum", () => {
+  it("is registered in src/levels.ts and has a par", () => {
     const ids = files.map((f) => (JSON.parse(readFileSync(`levels/${f}`, "utf8")) as LevelDef).id).sort();
     expect(LEVEL_DEFS.map((d) => d.id).sort()).toEqual(ids);
-    for (const id of ids) expect(OPTIMAL[id], `add ${id} to OPTIMAL`).toBeGreaterThan(0);
+    for (const id of ids) expect(OPTIMAL[id], `add par to ${id}.json`).toBeGreaterThan(0);
   });
 
   for (const def of LEVEL_DEFS) {

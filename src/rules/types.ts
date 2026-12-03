@@ -10,6 +10,8 @@ export type ObjectType = "stove";
 export interface LevelDef {
   id: string;
   name: string;
+  /** Shortest solution in actions, checked by tests/levels.test.ts. Shown on the level menu. */
+  par?: number;
   season: Season;
   tiles: { q: number; r: number; kind: TileKind; offset?: number }[];
   player: { q: number; r: number };

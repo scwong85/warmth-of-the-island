@@ -27,7 +27,12 @@ export class Assets {
   }
 }
 
-export async function loadAssets(base = `${import.meta.env.BASE_URL}assets/`): Promise<Assets> {
+/** Loads every model. `onProgress` is called after each one, for the loading bar. */
+export async function loadAssets(
+  base = `${import.meta.env.BASE_URL}assets/`,
+  onProgress?: (done: number, total: number) => void,
+): Promise<Assets> {
+  let done = 0;
   const loader = new GLTFLoader();
   const scenes = {} as Record<AssetName, THREE.Object3D>;
   const tops = {} as Record<AssetName, number>;
@@ -47,6 +52,7 @@ export async function loadAssets(base = `${import.meta.env.BASE_URL}assets/`): P
       });
       scenes[name] = gltf.scene;
       tops[name] = top;
+      onProgress?.(++done, ASSET_NAMES.length);
     }),
   );
   return new Assets(scenes, tops);

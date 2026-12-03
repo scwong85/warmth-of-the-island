@@ -1,6 +1,7 @@
 {
   "id": "level1",
   "name": "Grandmother's Stove",
+  "par": 15,
   "season": "winter",
   "tiles": [
     {

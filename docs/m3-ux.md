@@ -22,3 +22,9 @@ Playtest feedback: players did not know who they control, what the goal is, what
 - Mouse: left-click always walks or pushes, right-click always takes or gives. No Walk/Warmth switch on desktop; a legend replaces it and each neighbouring tile shows both actions (`L` and `R` badges). The mouse tutorial has no Warmth-button step. Touch keeps the switch.
 - Level 2 added, with a level arrows row in the info panel and a Next level button on the win card (see docs/levels.md).
 - The win card now appears 700 ms after the last move: on a phone it used to land under the finger and the tap pressed one of its buttons.
+
+## Title, level menu and options
+- **Title screen**: shows at once with a loading bar fed by the model loader; Play is disabled until everything is loaded. Play is also the first tap, so music can start.
+- **Level menu**: chapters (Winter with levels 1 and 2, Summer shown as coming soon). Locked levels say what opens them. Cards show your best move count and a star when you matched the shortest solution (`par` in the level JSON). The in-game panel has a menu button and an options button; Escape goes back one screen.
+- **Options**: music on/off, volume, show tutorials again, erase progress (needs a second tap), and a controls cheat sheet. On phones the card is a two-column grid so Done stays on screen.
+- **Progress** (src/ui/progress.ts): unlocked level, last level, best scores, tutorial flags, volume. Every read and write is guarded and falls back to memory when storage is blocked.

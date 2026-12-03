@@ -1,6 +1,7 @@
 import { DIRS, type Dir } from "./rules/hex.ts";
 import { explainRefusal, loadLevel } from "./rules/game.ts";
 import type { Level } from "./rules/types.ts";
+import { CHAPTERS } from "./chapters.ts";
 import { LEVEL_DEFS } from "./levels.ts";
 import { BoardView } from "./render/board.ts";
 import { loadAssets, type Assets } from "./render/assets.ts";
@@ -9,6 +10,7 @@ import { REFUSAL_TEXT, SELF_TILE, TOO_FAR } from "./ui/messages.ts";
 import { mouseAction, pointerAction, type Input, type Mode } from "./ui/pointer.ts";
 import { hintFor, previewActions, type TilePreview } from "./ui/preview.ts";
 import { Music } from "./ui/music.ts";
+import { Progress, type Store } from "./ui/progress.ts";
 import { Session } from "./ui/session.ts";
 import { Tutorial, tutorialFor } from "./ui/tutorial.ts";
 
@@ -31,53 +33,53 @@ const overlay = $("overlay");
 const bubbleEl = $("bubble");
 document.getElementById("app")!.style.backgroundImage = `url(${import.meta.env.BASE_URL}assets/bg_winter.jpg)`;
 
-// ---------------------------------------------------------------- saved progress (every read and write is guarded: private windows refuse storage)
-const KEY_UNLOCKED = "warmth.unlocked";
-const KEY_LEVEL = "warmth.level";
-function readNum(key: string, fallback: number): number {
+// ---------------------------------------------------------------- saved progress (Progress guards every read and write: private windows refuse storage)
+function safeStorage(): Store | null {
   try {
-    const n = Number(localStorage.getItem(key));
-    return Number.isFinite(n) && localStorage.getItem(key) !== null ? n : fallback;
+    return window.localStorage;
   } catch {
-    return fallback;
+    return null;
   }
 }
-function writeStore(key: string, value: string): void {
-  try {
-    localStorage.setItem(key, value);
-  } catch {
-    /* ignore */
-  }
-}
-const seenKey = (id: string) => `warmth.tutorialSeen.${id}`;
-function tutorialSeen(id: string): boolean {
-  try {
-    return localStorage.getItem(seenKey(id)) === "1";
-  } catch {
-    return false; // just show the tutorial
-  }
+const progress = new Progress(safeStorage(), LEVEL_DEFS.map((d) => d.id));
+
+// ---------------------------------------------------------------- screens: title, level menu, game
+type Screen = "splash" | "menu" | "game";
+let screen: Screen = "splash";
+document.body.dataset.screen = screen;
+function showScreen(next: Screen): void {
+  screen = next;
+  document.body.dataset.screen = next;
 }
 
 // ---------------------------------------------------------------- what is on screen now
 const LEVELS: Level[] = LEVEL_DEFS.map(loadLevel); // loadLevel rejects a broken level file
+const params = new URLSearchParams(location.search);
+const requested = Number(params.get("level"));
+const direct = requested >= 1 && requested <= LEVELS.length; // ?level=N skips the title and the menu
+if (direct) progress.unlockThrough(requested - 1);
+
 let assets: Assets;
+const ready = { value: false };
 try {
-  assets = await loadAssets();
+  assets = await loadAssets(undefined, (done, total) => {
+    const pct = Math.round((done / total) * 100);
+    $("bar-fill").style.width = `${pct}%`;
+    $("bar").setAttribute("aria-valuenow", String(pct));
+    $("splash-status").textContent = `Loading… ${pct}%`;
+  });
 } catch (err) {
   showFatal(`Could not start the game (${err instanceof Error ? err.message : String(err)}). Try reloading the page.`);
   throw err;
 }
-
-const params = new URLSearchParams(location.search);
-const requested = Number(params.get("level"));
-let unlocked = readNum(KEY_UNLOCKED, 0); // highest level index the player may open
-if (requested >= 1 && requested <= LEVELS.length) unlocked = Math.max(unlocked, requested - 1);
-unlocked = Math.min(unlocked, LEVELS.length - 1);
+$("bar-fill").style.width = "100%";
+$("splash-status").textContent = "Ready";
+($("splash-play") as HTMLButtonElement).disabled = false;
 
 let index = 0;
 let level: Level = LEVELS[0]!;
 let session = new Session(level);
-let view!: BoardView;
+let view!: BoardView; // set by openLevel; every use is behind screen === "game"
 let canvas = $("board") as HTMLCanvasElement;
 let mode: Mode = "walk";
 let input: Input = matchMedia("(pointer: coarse)").matches ? "touch" : "mouse";
@@ -90,7 +92,7 @@ let winTimer = 0;
 const inTutorial = (): boolean => tutorial !== null && !tutorial.done;
 
 // ---------------------------------------------------------------- music
-const music = new Music(`${import.meta.env.BASE_URL}assets/music_winter.mp3`);
+const music = new Music(`${import.meta.env.BASE_URL}assets/music_winter.mp3`, progress.volume);
 function paintMusic(): void {
   const b = $("music");
   b.textContent = music.on ? "♪" : "♪̸";
@@ -149,8 +151,6 @@ function refresh(): void {
 
   $("lvl-num").textContent = `Level ${index + 1} of ${LEVELS.length}`;
   $("level-name").textContent = level.name;
-  ($("lvl-prev") as HTMLButtonElement).disabled = index === 0;
-  ($("lvl-next") as HTMLButtonElement).disabled = index >= unlocked;
   $("moves").textContent = String(session.moves);
   const full = state.carried === 1;
   $("stone").classList.toggle("full", full);
@@ -165,18 +165,19 @@ function refresh(): void {
   ($("undo") as HTMLButtonElement).disabled = tut || session.moves === 0;
   ($("restart") as HTMLButtonElement).disabled = tut || session.moves === 0;
 
-  // finishing a level unlocks the next
+  // finishing a level unlocks the next and keeps the best score
   if (session.won && !winRecorded) {
     winRecorded = true;
-    if (index + 1 < LEVELS.length && index + 1 > unlocked) {
-      unlocked = index + 1;
-      writeStore(KEY_UNLOCKED, String(unlocked));
-      ($("lvl-next") as HTMLButtonElement).disabled = false;
-    }
+    progress.complete(index, session.moves);
   }
   const hasNext = index + 1 < LEVELS.length;
   $("win-title").textContent = hasNext ? "The stove is across!" : "Every stove is home!";
-  $("win-moves").textContent = String(session.moves);
+  const best = progress.best(index);
+  const par = LEVEL_DEFS[index]?.par;
+  $("win-moves").textContent =
+    String(session.moves) +
+    (par ? (session.moves <= par ? " (a perfect run!)" : `, the shortest is ${par}`) : "") +
+    (best !== null && best < session.moves ? `. Your best is ${best}` : "");
   $("win-next").style.display = hasNext ? "" : "none";
   // The win card appears a moment after the last move. Shown at once, it would land under the finger and the
   // tap that finishes the level would also press one of its buttons.
@@ -405,7 +406,7 @@ function startTutorial(): void {
 
 function endTutorial(restartLevel: boolean): void {
   tutorial = null;
-  writeStore(seenKey(level.id), "1");
+  progress.markTutorialSeen(level.id);
   if (restartLevel) {
     session.restart();
     mode = "walk";
@@ -424,6 +425,13 @@ function setInput(next: Input): void {
 }
 
 window.addEventListener("keydown", (e) => {
+  if (e.code === "Escape") {
+    if (optionsOpen()) closeOptions();
+    else if (screen === "game") showMenu();
+    else if (screen === "menu") showScreen("splash");
+    return;
+  }
+  if (screen !== "game" || optionsOpen()) return;
   const cmd = interpretKey(e);
   if (!cmd) return;
   e.preventDefault();
@@ -465,7 +473,8 @@ function bindCanvas(c: HTMLCanvasElement): void {
 function openLevel(i: number): void {
   index = i;
   level = LEVELS[i]!;
-  writeStore(KEY_LEVEL, String(i));
+  progress.lastLevel = i;
+  showScreen("game");
   session = new Session(level);
   mode = "walk";
   notice = null;
@@ -492,7 +501,7 @@ function openLevel(i: number): void {
   bindCanvas(canvas);
 
   const steps = tutorialFor(level.id, input);
-  tutorial = steps && !tutorialSeen(level.id) ? new Tutorial(steps) : null;
+  tutorial = steps && !progress.tutorialSeen(level.id) ? new Tutorial(steps) : null;
   fitBoard();
   refresh();
 }
@@ -510,12 +519,6 @@ $("win-restart").addEventListener("click", () => {
 $("win-next").addEventListener("click", () => {
   if (index + 1 < LEVELS.length) openLevel(index + 1);
 });
-$("lvl-prev").addEventListener("click", () => {
-  if (index > 0) openLevel(index - 1);
-});
-$("lvl-next").addEventListener("click", () => {
-  if (index < unlocked) openLevel(index + 1);
-});
 $("help-btn").addEventListener("click", startTutorial);
 $("coach-next").addEventListener("click", () => {
   if (!tutorial || !tutorial.onNext()) return;
@@ -526,6 +529,7 @@ $("coach-skip").addEventListener("click", () => endTutorial(true));
 
 /** Keep the board clear of the HUD: fit it between the left column and the buttons. */
 function fitBoard(): void {
+  if (screen !== "game") return; // the panels are hidden elsewhere, so there is nothing to measure
   const gap = 10;
   const left = $("left").getBoundingClientRect().right + gap;
   const right = window.innerWidth - $("controls").getBoundingClientRect().left + gap;
@@ -546,6 +550,7 @@ window.addEventListener(
 
 /** Keep the markers glued to the tiles and characters, which move and rescale. */
 function layout(): void {
+  if (screen !== "game") return void requestAnimationFrame(layout);
   const place = (el: HTMLElement, p: { x: number; y: number }, dy = 0) => {
     el.style.left = `${p.x}px`;
     el.style.top = `${p.y + dy}px`;
@@ -570,6 +575,8 @@ function layout(): void {
 // Test hook for the Playwright check (?test): where tiles are on screen.
 if (params.has("test")) {
   (window as unknown as Record<string, unknown>).__game = {
+    ready: () => ready.value,
+    screen: () => screen,
     levelId: () => level.id,
     self: () => view.tileToClient(session.state.player),
     tiles: () => level.coords.map((_, i) => view.tileToClient(i)),
@@ -580,8 +587,130 @@ if (params.has("test")) {
   };
 }
 
+// ---------------------------------------------------------------- level menu
+function showMenu(): void {
+  renderMenu();
+  showScreen("menu");
+}
+
+function renderMenu(): void {
+  const host = $("chapters");
+  host.textContent = "";
+  for (const chapter of CHAPTERS) {
+    const sec = document.createElement("section");
+    sec.className = `chapter${chapter.soon ? " soon" : ""}`;
+    const h = document.createElement("h3");
+    h.textContent = `${chapter.name}${chapter.soon ? " · coming soon" : ""}`;
+    const blurb = document.createElement("p");
+    blurb.className = "blurb";
+    blurb.textContent = chapter.blurb;
+    sec.append(h, blurb);
+    const grid = document.createElement("div");
+    grid.className = "levels";
+    for (const id of chapter.levels) {
+      const i = LEVEL_DEFS.findIndex((d) => d.id === id);
+      const def = LEVEL_DEFS[i]!;
+      const open = progress.isUnlocked(i);
+      const best = progress.best(i);
+      const perfect = best !== null && def.par !== undefined && best <= def.par;
+      const b = document.createElement("button");
+      b.type = "button";
+      b.className = "lvl";
+      b.dataset.index = String(i);
+      b.disabled = !open;
+      if (best !== null) b.classList.add("done");
+      if (perfect) b.classList.add("star");
+      if (open && i === progress.lastLevel) b.classList.add("current");
+      const num = document.createElement("b");
+      num.textContent = open ? String(i + 1) : "🔒";
+      const name = document.createElement("span");
+      name.className = "nm";
+      name.textContent = def.name;
+      const sub = document.createElement("small");
+      sub.textContent = !open
+        ? `Finish level ${i} to open`
+        : best === null
+          ? `New · shortest ${def.par ?? "?"} moves`
+          : `Best ${best}${perfect ? " ★" : ""} · shortest ${def.par ?? "?"}`;
+      b.append(num, name, sub);
+      b.addEventListener("click", () => openLevel(i));
+      grid.append(b);
+    }
+    sec.append(grid);
+    host.append(sec);
+  }
+}
+
+// ---------------------------------------------------------------- options
+const optionsEl = $("options");
+const optionsOpen = (): boolean => optionsEl.classList.contains("show");
+let resetArmed = 0;
+
+function paintOptions(): void {
+  const m = $("opt-music");
+  m.textContent = music.on ? "On" : "Off";
+  m.setAttribute("aria-pressed", String(music.on));
+  ($("opt-volume") as HTMLInputElement).value = String(Math.round(progress.volume * 100));
+  const r = $("opt-reset");
+  r.classList.toggle("armed", resetArmed !== 0);
+  r.textContent = resetArmed !== 0 ? "Tap again to erase" : "Erase";
+}
+function openOptions(): void {
+  resetArmed = 0;
+  paintOptions();
+  optionsEl.classList.add("show");
+}
+function closeOptions(): void {
+  window.clearTimeout(resetArmed);
+  resetArmed = 0;
+  optionsEl.classList.remove("show");
+}
+$("btn-options").addEventListener("click", openOptions);
+$("menu-options").addEventListener("click", openOptions);
+$("splash-options").addEventListener("click", openOptions);
+$("opt-close").addEventListener("click", closeOptions);
+optionsEl.addEventListener("pointerdown", (e) => {
+  if (e.target === optionsEl) closeOptions(); // a tap outside the card closes it
+});
+$("opt-music").addEventListener("click", () => {
+  music.toggle();
+  paintMusic();
+  paintOptions();
+});
+$("opt-volume").addEventListener("input", (e) => {
+  const v = Number((e.target as HTMLInputElement).value) / 100;
+  progress.volume = v;
+  music.setVolume(v);
+});
+$("opt-tutorials").addEventListener("click", () => {
+  progress.resetTutorials();
+  const b = $("opt-tutorials");
+  b.textContent = "Will show again ✓";
+  window.setTimeout(() => (b.textContent = "Show again"), 1800);
+});
+$("opt-reset").addEventListener("click", () => {
+  if (resetArmed === 0) {
+    resetArmed = window.setTimeout(() => {
+      resetArmed = 0;
+      paintOptions();
+    }, 4000);
+    paintOptions();
+    return;
+  }
+  window.clearTimeout(resetArmed);
+  resetArmed = 0;
+  progress.reset();
+  paintOptions();
+  $("opt-reset").textContent = "Erased ✓";
+  renderMenu();
+});
+
+$("splash-play").addEventListener("click", showMenu);
+$("menu-back").addEventListener("click", () => showScreen("splash"));
+$("btn-menu").addEventListener("click", showMenu);
+$("win-menu").addEventListener("click", showMenu);
+
 document.body.dataset.input = input;
-const startIndex = requested >= 1 && requested <= LEVELS.length ? requested - 1 : Math.min(readNum(KEY_LEVEL, 0), unlocked);
-openLevel(Math.max(0, Math.min(startIndex, LEVELS.length - 1)));
-$("loading")?.remove();
+ready.value = true;
+if (direct) openLevel(requested - 1);
 requestAnimationFrame(layout);

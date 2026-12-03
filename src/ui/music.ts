@@ -1,16 +1,15 @@
 /** Background music: one looping track, off until the first tap (browsers require a gesture), mute remembered. */
 const KEY = "warmth.music";
-const VOLUME = 0.35;
 
 export class Music {
   private audio: HTMLAudioElement;
   private wanted: boolean;
   private started = false;
 
-  constructor(url: string) {
+  constructor(url: string, volume = 0.35) {
     this.audio = new Audio(url);
     this.audio.loop = true;
-    this.audio.volume = VOLUME;
+    this.audio.volume = volume;
     this.audio.preload = "auto";
     this.wanted = Music.stored() !== "off";
   }
@@ -21,6 +20,10 @@ export class Music {
     } catch {
       return null;
     }
+  }
+
+  setVolume(v: number): void {
+    this.audio.volume = Math.max(0, Math.min(1, v));
   }
 
   get on(): boolean {

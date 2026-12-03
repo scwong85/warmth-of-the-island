@@ -11,7 +11,9 @@ const ROOT = path.join(__dirname, "..");
 const PORT = 5199;
 // Same sub-path as GitHub Pages (https://<user>.github.io/<repo>/), so a wrong base path shows up here.
 const SUBPATH = "/warmth-of-the-island/";
-const PAGE_URL = `http://localhost:${PORT}${SUBPATH}?test`;
+const BASE = `http://localhost:${PORT}${SUBPATH}`;
+const PAGE_URL = `${BASE}?test&level=1`; // ?level skips the title and the menu
+const TITLE_URL = `${BASE}?test`; // the real first-visit flow
 const OUT = path.join(ROOT, "previews");
 const LETTER = { 0: "d", 1: "e", 2: "q", 3: "a", 4: "z", 5: "c" };
 const problems = [];
@@ -22,14 +24,14 @@ function solution(file = "levels/level1.json") {
   return out.trim().split("\n").pop().split(" ").map((s) => s.split(":"));
 }
 
-async function open(browser, contextOptions, label) {
+async function open(browser, contextOptions, label, url = PAGE_URL) {
   const context = await browser.newContext(contextOptions);
   const page = await context.newPage();
   page.on("console", (m) => { if (m.type() === "error") problems.push(`${label} console: ${m.text()}`); });
   page.on("response", (r) => { if (r.status() >= 400) problems.push(`${label} HTTP ${r.status()}: ${r.url()}`); });
   page.on("pageerror", (e) => problems.push(`${label} pageerror: ${e.message}`));
-  await page.goto(PAGE_URL);
-  await page.waitForFunction(() => window.__game, null, { timeout: 30000 });
+  await page.goto(url);
+  await page.waitForFunction(() => window.__game && window.__game.ready(), null, { timeout: 30000 });
   await page.waitForTimeout(800);
   return { context, page };
 }
@@ -163,13 +165,30 @@ async function desktop(browser, steps, steps2) {
   check(!(await page.isVisible("#win-next")), "desktop: no next level after the last level");
   check((await page.textContent("#win-title")).includes("Every stove"), "desktop: final win message");
   await page.screenshot({ path: path.join(OUT, "m3-level2-win.png") });
-  // progress is remembered: reload lands on level 2, and the arrows move between levels
-  await page.goto(PAGE_URL);
-  await page.waitForFunction(() => window.__game, null, { timeout: 30000 });
-  check((await page.evaluate(() => window.__game.levelId())) === "level2", "desktop: reload should resume on level 2");
-  await page.click("#lvl-prev");
-  await page.waitForTimeout(300);
-  check((await page.evaluate(() => window.__game.levelId())) === "level1", "desktop: the previous-level arrow should go to level 1");
+  // progress is remembered: the real first-visit flow shows both levels done, with stars
+  await page.goto(TITLE_URL);
+  await page.waitForFunction(() => window.__game && window.__game.ready(), null, { timeout: 30000 });
+  check((await page.evaluate(() => window.__game.screen())) === "splash", "desktop: the title screen should come first");
+  await page.click("#splash-play");
+  check((await page.evaluate(() => window.__game.screen())) === "menu", "desktop: Play should open the level menu");
+  check((await page.locator(".lvl.star").count()) === 2, "desktop: both levels should show a star after perfect runs");
+  check((await page.locator(".lvl:disabled").count()) === 0, "desktop: no level should be locked after finishing both");
+  await page.screenshot({ path: path.join(OUT, "m3-menu-done.png") });
+  await page.click('.lvl[data-index="1"]');
+  await page.waitForTimeout(400);
+  check((await page.evaluate(() => window.__game.levelId())) === "level2", "desktop: the level 2 card should open level 2");
+  // Escape goes back to the menu, then the options can erase progress
+  await page.keyboard.press("Escape");
+  check((await page.evaluate(() => window.__game.screen())) === "menu", "desktop: Escape in a level should open the menu");
+  await page.click("#menu-options");
+  check(await page.isVisible("#options"), "desktop: options should open");
+  await page.click("#opt-reset");
+  check((await page.textContent("#opt-reset")).includes("again"), "desktop: erasing needs a second tap");
+  await page.click("#opt-reset");
+  await page.click("#opt-close");
+  check(!(await page.isVisible("#options")), "desktop: Done should close the options");
+  check((await page.locator(".lvl:disabled").count()) === 1, "desktop: erasing progress should lock level 2 again");
+  check((await page.locator(".lvl.done").count()) === 0, "desktop: erasing progress should clear the scores");
   await context.close();
 }
 
@@ -186,7 +205,7 @@ async function phone(browser, deviceName, steps, steps2, shot) {
   await page.screenshot({ path: path.join(OUT, `m3-${shot}-tutorial.png`) });
 
   // controls are big enough and on screen
-  for (const id of ["#mode-walk", "#mode-warmth", "#undo", "#restart", "#help-btn", "#music", "#coach-next", "#coach-skip", "#lvl-prev", "#lvl-next"]) {
+  for (const id of ["#mode-walk", "#mode-warmth", "#undo", "#restart", "#help-btn", "#music", "#coach-next", "#coach-skip", "#btn-menu", "#btn-options"]) {
     const b = await page.locator(id).boundingBox();
     check(b && b.height >= 44 && b.width >= 44, `${label}: ${id} is smaller than 44px`);
     check(b && b.x >= 0 && b.y >= 0 && b.x + b.width <= vp.width && b.y + b.height <= vp.height, `${label}: ${id} is off screen`);
@@ -236,10 +255,12 @@ async function phone(browser, deviceName, steps, steps2, shot) {
   await page.tap("#coach-skip");
 
   // level 2 through the next-level arrow (unlocked by finishing level 1)
-  check(!(await page.$eval("#lvl-next", (b) => b.disabled)), `${label}: next-level arrow should be enabled after a win`);
-  await page.tap("#lvl-next");
+  await page.tap("#btn-menu");
+  check((await page.evaluate(() => window.__game.screen())) === "menu", `${label}: the menu button should open the level menu`);
+  check((await page.$eval('.lvl[data-index="1"]', (b) => !b.disabled)), `${label}: level 2 should be open after finishing level 1`);
+  await page.tap('.lvl[data-index="1"]');
   await page.waitForTimeout(500);
-  check((await page.textContent("#lvl-num")) === "Level 2 of 2", `${label}: arrow should open level 2`);
+  check((await page.textContent("#lvl-num")) === "Level 2 of 2", `${label}: the level 2 card should open level 2`);
   check((await page.textContent("#coach-title")) === "A longer crossing", `${label}: level 2 intro should show`);
   await page.tap("#coach-next");
   await checkBoard(page, `${label} level 2`, vp);
@@ -248,6 +269,58 @@ async function phone(browser, deviceName, steps, steps2, shot) {
   check(await page.isVisible("#win"), `${label}: level 2 win panel should show`);
   check(!(await page.isVisible("#win-next")), `${label}: no next level after the last level`);
   await page.screenshot({ path: path.join(OUT, `m3-${shot}-level2-win.png`) });
+  await context.close();
+}
+
+/** Title screen, level menu and options on a phone: loading bar, big buttons, everything inside the screen. */
+async function screens(browser) {
+  const label = "screens";
+  const context = await browser.newContext({ ...devices["iPhone 13 landscape"] });
+  const page = await context.newPage();
+  page.on("console", (m) => { if (m.type() === "error") problems.push(`${label} console: ${m.text()}`); });
+  page.on("response", (r) => { if (r.status() >= 400) problems.push(`${label} HTTP ${r.status()}: ${r.url()}`); });
+  page.on("pageerror", (e) => problems.push(`${label} pageerror: ${e.message}`));
+  await page.goto(TITLE_URL);
+  await page.waitForFunction(() => window.__game && window.__game.ready(), null, { timeout: 30000 });
+  const vp = page.viewportSize();
+  const inside = async (sel, name) => {
+    const b = await page.locator(sel).boundingBox();
+    check(b && b.height >= 44 && b.width >= 44, `${label}: ${name} is smaller than 44px`);
+    check(b && b.x >= 0 && b.y >= 0 && b.x + b.width <= vp.width && b.y + b.height <= vp.height, `${label}: ${name} is off screen`);
+  };
+  check((await page.evaluate(() => window.__game.screen())) === "splash", `${label}: title first`);
+  check(!(await page.$eval("#splash-play", (b) => b.disabled)), `${label}: Play should be enabled once loaded`);
+  check((await page.textContent("#splash-status")) === "Ready", `${label}: status should say Ready`);
+  check((await page.getAttribute("#bar", "aria-valuenow")) === "100", `${label}: the loading bar should be full`);
+  await inside("#splash-play", "Play");
+  await inside("#splash-options", "Options");
+  await page.screenshot({ path: path.join(OUT, "m3-splash.png") });
+  await page.tap("#splash-options");
+  check(await page.isVisible("#options"), `${label}: options open from the title`);
+  await inside("#opt-close", "Done");
+  await inside("#opt-music", "music toggle");
+  await inside("#opt-volume", "volume");
+  await inside("#opt-tutorials", "tutorials");
+  await inside("#opt-reset", "erase");
+  await page.screenshot({ path: path.join(OUT, "m3-options.png") });
+  const box = await page.locator("#options .card").boundingBox();
+  check(box && box.y >= 0 && box.y + box.height <= vp.height, `${label}: the options card should fit the screen`);
+  await page.tap("#opt-music");
+  check((await page.textContent("#opt-music")) === "Off", `${label}: the music toggle should switch off`);
+  await page.tap("#opt-music");
+  await page.tap("#opt-close");
+  await page.tap("#splash-play");
+  check((await page.evaluate(() => window.__game.screen())) === "menu", `${label}: Play opens the menu`);
+  await inside("#menu-back", "back");
+  await inside("#menu-options", "menu options");
+  await inside('.lvl[data-index="0"]', "level 1 card");
+  check(await page.$eval('.lvl[data-index="1"]', (b) => b.disabled), `${label}: level 2 starts locked`);
+  check((await page.textContent(".chapter.soon h3")).includes("coming soon"), `${label}: the summer chapter should say coming soon`);
+  await page.screenshot({ path: path.join(OUT, "m3-menu.png") });
+  await page.tap('.lvl[data-index="0"]');
+  await page.waitForTimeout(500);
+  check((await page.evaluate(() => window.__game.screen())) === "game", `${label}: the level 1 card starts the game`);
+  check((await page.textContent("#coach-title")) === "This is you", `${label}: first visit shows the tutorial`);
   await context.close();
 }
 
@@ -285,6 +358,7 @@ async function main() {
     await desktop(browser, steps, steps2);
     await phone(browser, "iPhone 13 landscape", steps, steps2, "phone");
     await phone(browser, "Pixel 7 landscape", steps, steps2, "pixel");
+    await screens(browser);
     await portrait(browser);
   } finally {
     await browser.close();

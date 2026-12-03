@@ -1,0 +1,20 @@
+import { LEVEL_DEFS } from "./levels.ts";
+
+export interface Chapter {
+  id: string;
+  name: string;
+  blurb: string;
+  /** Level ids in play order. Empty for a chapter that is not built yet. */
+  levels: string[];
+  soon?: boolean;
+}
+
+export const CHAPTERS: Chapter[] = [
+  { id: "winter", name: "Winter", blurb: "Ice carries you. Move warmth to build a way across.", levels: ["level1", "level2"] },
+  { id: "summer", name: "Summer", blurb: "Boats and rafts float. Coming in a later update.", levels: [], soon: true },
+];
+
+/** Index of a level in play order (LEVEL_DEFS), or -1. */
+export function levelIndex(id: string): number {
+  return LEVEL_DEFS.findIndex((d) => d.id === id);
+}
