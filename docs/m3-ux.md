@@ -28,3 +28,6 @@ Playtest feedback: players did not know who they control, what the goal is, what
 - **Level menu**: chapters (Winter with levels 1 and 2, Summer shown as coming soon). Locked levels say what opens them. Cards show your best move count and a star when you matched the shortest solution (`par` in the level JSON). The in-game panel has a menu button and an options button; Escape goes back one screen.
 - **Options**: music on/off, volume, show tutorials again, erase progress (needs a second tap), and a controls cheat sheet. On phones the card is a two-column grid so Done stays on screen.
 - **Progress** (src/ui/progress.ts): unlocked level, last level, best scores, tutorial flags, volume. Every read and write is guarded and falls back to memory when storage is blocked.
+
+## Stored-warmth glow
+When the keeper holds warmth they glow: a coloured aura round the body, a pool of light on the ground and a floating warmstone. The glow fades in on a take and out on a give. The colour and size follow the amount stored (1 amber, 2 orange, 3 white-hot, with that many stones circling the head), so levels with a bigger stone can show the level at a glance. Code: `BoardView.frame` in src/render/board.ts (`GLOW_COLORS`).

@@ -10,6 +10,14 @@ const COLORS = {
   warmth: 0xffb347,
 };
 
+/** Glow colour by how much warmth is stored: 1 amber, 2 orange, 3 white-hot. More levels reuse the last. */
+const GLOW_COLORS = [0xffb347, 0xff7a2e, 0xfff1c4];
+const glowColor = (level: number): THREE.Color => {
+  const i = Math.max(1, Math.min(level, GLOW_COLORS.length));
+  return new THREE.Color(GLOW_COLORS[i - 1]);
+};
+const MAX_STONES = 3;
+
 const TILE_SCALE = 0.96; // model corner radius is 1 m; a thin gap shows between tiles
 const SQRT3 = Math.sqrt(3);
 const WATER_LOOKS: AssetName[] = ["tile_water", "tile_ice_thin", "tile_ice_thick"];
@@ -50,8 +58,13 @@ export class BoardView {
   private keeperYaw = 0;
   private keeperYawTarget = 0;
   private lastPlayerTile: number;
-  private stone: THREE.Object3D;
+  private stones: THREE.Object3D[] = [];
   private stoneLight: THREE.PointLight;
+  /** Warmth stored in the keeper's stone, and the eased value the glow follows. */
+  private carry = 0;
+  private glow = 0;
+  private aura: THREE.Mesh;
+  private halo: THREE.Mesh;
   private units = new Map<string, THREE.Object3D>();
   private shadows = new Map<THREE.Object3D, THREE.Mesh>();
   private hoverRing: THREE.Mesh;
@@ -169,9 +182,23 @@ export class BoardView {
     this.keeper = assets.clone("keeper");
     this.scene.add(this.keeper);
     this.addShadow(this.keeper, 0.32);
-    this.stone = assets.clone("warmstone");
-    this.stone.scale.setScalar(1.15);
-    this.scene.add(this.stone);
+    for (let i = 0; i < MAX_STONES; i++) {
+      const st = assets.clone("warmstone");
+      st.scale.setScalar(1.15);
+      st.visible = false;
+      this.scene.add(st);
+      this.stones.push(st);
+    }
+    // a soft additive glow round the keeper's body, and a pool of light on the ground under them
+    const glowMat = () =>
+      new THREE.MeshBasicMaterial({ color: COLORS.warmth, transparent: true, opacity: 0, depthWrite: false, side: THREE.DoubleSide });
+    this.aura = new THREE.Mesh(new THREE.SphereGeometry(0.55, 20, 14), glowMat());
+    this.aura.visible = false;
+    this.scene.add(this.aura);
+    this.halo = new THREE.Mesh(new THREE.CircleGeometry(0.8, 28), glowMat());
+    this.halo.rotation.x = -Math.PI / 2;
+    this.halo.visible = false;
+    this.scene.add(this.halo);
     this.stoneLight = new THREE.PointLight(COLORS.warmth, 3, 3.2, 1.5);
     this.scene.add(this.stoneLight);
     this.lastPlayerTile = level.initial.player;
@@ -249,8 +276,8 @@ export class BoardView {
       this.keeperYawTarget = Math.atan2(b.x - a.x, b.z - a.z);
       this.lastPlayerTile = state.player;
     }
-    this.stone.visible = state.carried === 1;
-    this.stoneLight.visible = state.carried === 1;
+    this.carry = Number(state.carried);
+    this.stoneLight.visible = this.carry > 0;
 
     if (snap) {
       this.keeper.position.copy(this.targets.player);
@@ -313,7 +340,7 @@ export class BoardView {
   /** Screen position (client pixels) just above the keeper, the stove or the goal. */
   anchor(what: "keeper" | "stove" | "goal"): { x: number; y: number } {
     const v = new THREE.Vector3();
-    if (what === "keeper") v.copy(this.keeper.position).add(new THREE.Vector3(0, this.stone.visible ? 1.5 : 1.15, 0));
+    if (what === "keeper") v.copy(this.keeper.position).add(new THREE.Vector3(0, this.carry > 0 ? 1.5 : 1.15, 0));
     else if (what === "stove") v.copy([...this.units.values()][0]!.position).add(new THREE.Vector3(0, 1.0, 0));
     else v.copy(this.goalPos).add(new THREE.Vector3(0, 1.0, 0));
     return this.toClient(v);
@@ -410,9 +437,42 @@ export class BoardView {
 
     // warmstone bobs above the keeper's head and hops when they walk
     const kp = this.keeper.position;
-    this.stone.position.set(kp.x, kp.y + hop + 1.12 + Math.sin(this.time * 2.4) * 0.04, kp.z);
-    this.stone.rotation.y = this.time * 1.2;
-    this.stoneLight.position.copy(this.stone.position);
+    const head = new THREE.Vector3(kp.x, kp.y + hop + 1.12 + Math.sin(this.time * 2.4) * 0.04, kp.z);
+    this.stones.forEach((st, i) => {
+      st.visible = i < this.carry;
+      if (!st.visible) return;
+      if (this.carry === 1) st.position.copy(head);
+      else {
+        // several stones circle the head, so the amount stored can be counted at a glance
+        const a = this.time * 1.6 + (i * 2 * Math.PI) / this.carry;
+        st.position.set(head.x + Math.cos(a) * 0.3, head.y + Math.sin(this.time * 2.4 + i) * 0.03, head.z + Math.sin(a) * 0.3);
+      }
+      st.rotation.y = this.time * 1.2;
+    });
+    this.stoneLight.position.copy(head);
+    this.stoneLight.intensity = 2 + this.carry * 1.5;
+    this.stoneLight.color.copy(glowColor(Math.max(1, this.carry)));
+
+    // glow: fades in when warmth is taken, out when it is given; colour and size grow with the amount
+    this.glow += (this.carry - this.glow) * (1 - Math.exp(-dt * 6));
+    const on = this.glow > 0.02;
+    this.aura.visible = this.halo.visible = on;
+    if (on) {
+      const level = Math.max(1, Math.round(this.carry || this.glow));
+      const strength = Math.min(1, this.glow) * (0.85 + 0.15 * Math.sin(this.time * 4.2));
+      const col = glowColor(level);
+      const size = 1 + 0.28 * (level - 1) + 0.04 * Math.sin(this.time * 4.2);
+      const am = this.aura.material as THREE.MeshBasicMaterial;
+      am.color.copy(col);
+      am.opacity = (0.22 + 0.08 * level) * strength;
+      this.aura.position.set(kp.x, kp.y + hop + 0.5, kp.z);
+      this.aura.scale.set(size, size * 1.2, size);
+      const hm = this.halo.material as THREE.MeshBasicMaterial;
+      hm.color.copy(col);
+      hm.opacity = (0.5 + 0.1 * level) * strength;
+      this.halo.position.set(kp.x, kp.y + 0.03, kp.z);
+      this.halo.scale.setScalar(size * 1.1);
+    }
 
     const pulse = 1 + 0.08 * Math.sin(this.time * 5);
     for (const r of this.guideRings) r.scale.setScalar(pulse);
