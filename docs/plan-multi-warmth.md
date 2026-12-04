@@ -49,6 +49,8 @@ With a one-warmth stone the game never has to ask "take or give?": empty means t
 4. Tutorial and refusal text.
 5. Two or three levels that need two warmth (for example a stove lane that needs two frozen tiles before the keeper can leave), checked with `npm run analyze`.
 
-## Open questions for the user
-- One-warmth levels: should right-click and middle-click stay strict (right = take, middle = give everywhere), or should right-click do whichever is legal while the stone has capacity 1? The plan above is strict, for consistency.
+## Decisions
+- **Strict mouse buttons (decided):** right-click always takes and middle-click always gives, in every level including one-warmth levels. A refusal names the other button ("Your stone is full. Give with a middle-click, a long hold or a drag away").
+
+## Still open
 - Is 0.35 s then 0.7 s the right pair of thresholds? They are constants to tune on a real phone.
