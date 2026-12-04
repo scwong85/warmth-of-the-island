@@ -1,6 +1,6 @@
 # Warmth of the Islands
 
-Cozy Nordic hex puzzle game in the browser. Design: docs/design.md. Status: docs/m0-report.md, docs/m1-report.md, docs/m2-report.md. Playtest: docs/playtest.md. UX/tutorial: docs/m3-ux.md. Levels: docs/levels.md. Screens: docs/m3-ux.md. Art: docs/m4-art.md. Backdrop brief: docs/background-brief.md.
+Cozy Nordic hex puzzle game in the browser. Design: docs/design.md. Status: docs/m0-report.md, docs/m1-report.md, docs/m2-report.md. Playtest: docs/playtest.md. UX/tutorial: docs/m3-ux.md. Levels: docs/levels.md. Screens: docs/m3-ux.md. Art: docs/m4-art.md. Backdrop brief: docs/background-brief.md. Planned next: docs/plan-multi-warmth.md (two-warmth stone, drag and hold-duration gestures).
 Work one milestone at a time; stop and ask for approval at the end of each.
 
 ## Commands

@@ -1,0 +1,54 @@
+# Plan: a stone that holds two warmth, and gestures that choose give or take
+
+Status: planned, not built. Decided with the user; build when asked.
+
+## Why
+With a one-warmth stone the game never has to ask "take or give?": empty means take, full means give. With room for two, a half-full stone can legally do either on a thin-ice tile. Controls must say which, without bringing back a mode switch (see "Touch controls: tap and hold" in docs/m3-ux.md for the data behind that).
+
+## Rules and engine
+- `LevelDef.capacity` (1 to 3, default 1). `carried` becomes 0..capacity. Conservation stays: all offsets plus carried sum to 0.
+- `take` needs carried < capacity, `give` needs carried > 0 (other conditions unchanged: water tile, offset limits, no melting an object).
+- `GameState.carried` type widens from `0 | 1` to `number`; `stateKey`, `totalWarmth`, `loadLevel` validation, `explainRefusal` ("stone full" now means full to capacity), tutorial and messages follow.
+- Solver: `macroEdges` currently picks take or give from `carried`. It must offer both when both are legal. Re-run the BFS cross-check test, `analyze`, and the A* heuristic (still admissible).
+- The keeper glow and orbiting stones already show 1 to 3 (amber, orange, white-hot); the HUD text "Warmstone empty/full" becomes "Warmth 1 of 2".
+- UI actions become explicit: `act("take" | "give" | "move", dir)` instead of deriving take/give from `carried`.
+
+## Gestures (same idea on touch, mouse and keyboard)
+
+### Touch
+- **Tap**: walk or push (unchanged).
+- **Press and hold, duration decides**: hold to ~0.35 s = **take** (ring fills blue); keep holding to ~0.7 s = **give** (ring turns orange, second vibration). The action fires on release, or at the first threshold when only one of the two is legal (so one-warmth levels still fire at 0.35 s and nothing gets slower).
+- **Drag toward or away**: press an adjacent tile and drag toward the keeper = **take** (pull warmth in); drag away from the keeper = **give** (push warmth out). Fires on release once the finger has travelled ~24 px along that line, so dragging back cancels. An arrow on the tile shows the direction (in = blue, out = orange). Drag needs no waiting, so it is the quicker gesture; hold stays as the simple one.
+- Drifting sideways more than the slop still cancels (HoldGesture gets a drag axis).
+
+### Mouse (the same drag gesture, plus buttons)
+- Left-click: walk or push. **Right-click: take. Middle-click: give.**
+- Right-button drag toward the keeper = take, away = give, exactly like touch. (Left-drag does nothing.)
+- Hover chips show `L` walk, `R` take, `M` give, and only the ones that are legal.
+
+### Keyboard
+- Shift + key = take, Alt + key = give (Q E A D Z C = the six directions). Check Alt+letter against browser menu shortcuts; fall back to Ctrl+Shift if needed.
+
+### Classic touch buttons (Options > Touch controls)
+- The Warmth button splits into Take and Give.
+
+## Tutorial
+- Level 1 (one warmth): teaches drag first ("Drag the glowing tile toward you to take its warmth", "Drag a tile away from you to give it"), then mentions that holding also works. Mouse version: right-click to take, middle-click to give, or drag with the right button.
+- The first multi-warmth level gets its own intro card: "Your stone holds two warmth", with a guided step for a short hold (take) and a long hold (give), and one for the drag pair. Texts stay under the 190 character limit; the tutorial test plays every script through the session and checks the level stays winnable.
+- Refusals name the gesture: "Your stone is full. Give with a long hold, a drag away, or a middle-click."
+
+## Tests and checks
+- `HoldGesture` unit tests: short hold = take, long hold = give, drag in = take, drag out = give, drag back cancels, only-one-legal fires at 0.35 s.
+- Rules tests for capacity 2: take twice, give once, refusals at both limits, conservation on random play, solver cross-check on a capacity-2 level.
+- Browser check: touch drag and hold with CDP touch events; mouse middle-click and right-button drag with Playwright.
+
+## Order of work
+1. Measure first: with a capacity-2 prototype level set, count how often the half-full thin-ice case is the best move (same method as the controls research). If rare, drag and hold duration are a safety net; if common, they are core and the tutorial gets a dedicated level.
+2. Rules, solver and tests for capacity.
+3. Gesture layer (touch drag, hold duration, mouse buttons and drag, keyboard) behind the existing `HoldGesture` state machine.
+4. Tutorial and refusal text.
+5. Two or three levels that need two warmth (for example a stove lane that needs two frozen tiles before the keeper can leave), checked with `npm run analyze`.
+
+## Open questions for the user
+- One-warmth levels: should right-click and middle-click stay strict (right = take, middle = give everywhere), or should right-click do whichever is legal while the stone has capacity 1? The plan above is strict, for consistency.
+- Is 0.35 s then 0.7 s the right pair of thresholds? They are constants to tune on a real phone.
