@@ -102,8 +102,7 @@ function macroEdges(level: Level, s: GameState): Edge[] {
       const target = level.neighbors[at]![dir]!;
       if (target < 0) continue;
       const pushing = s.objects.some((o) => o.tile === target);
-      const warm: Action["type"] = s.carried === 0 ? "take" : "give";
-      const types: Action["type"][] = pushing ? ["move", warm] : [warm];
+      const types: Action["type"][] = pushing ? ["move", "take", "give"] : ["take", "give"]; // step() drops the illegal ones
       for (const type of types) {
         const action: Action = { type, dir };
         const state = step(level, here, action);

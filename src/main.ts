@@ -155,7 +155,7 @@ function refresh(): void {
   $("lvl-num").textContent = `Level ${index + 1} of ${LEVELS.length}`;
   $("level-name").textContent = level.name;
   $("moves").textContent = String(session.moves);
-  const full = state.carried === 1;
+  const full = state.carried >= level.capacity;
   $("stone").classList.toggle("full", full);
   $("stone-text").textContent = full ? "Warmstone full. Now GIVE it to a tile" : "Warmstone empty. First TAKE warmth";
 
@@ -501,7 +501,7 @@ function pressStart(e: PointerEvent, tile: number): void {
   const p = view.tileToClient(tile);
   holdRing.style.left = `${p.x}px`;
   holdRing.style.top = `${p.y}px`;
-  holdRing.classList.toggle("give", session.state.carried === 1);
+  holdRing.classList.toggle("give", session.state.carried > 0);
   holdRing.classList.remove("run");
   void holdRing.offsetWidth; // restart the fill animation
   holdRing.classList.add("run");

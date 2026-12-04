@@ -23,7 +23,10 @@ export interface LevelDef {
   season: Season;
   tiles: { q: number; r: number; kind: TileKind; offset?: number }[];
   player: { q: number; r: number };
-  carried: 0 | 1;
+  /** Warmth in the stone at the start, 0..capacity. */
+  carried: number;
+  /** How much warmth the stone holds, 1 to 3. Defaults to 1. */
+  capacity?: number;
   objects: { id: string; type: ObjectType; q: number; r: number }[];
   /** One goal: this object must end on this tile. Use `goals` when several objects must arrive. */
   goal?: { object: string; q: number; r: number };
@@ -41,6 +44,8 @@ export interface Level {
   coords: { q: number; r: number }[];
   /** neighbors[tile][dir] is a tile index, or -1 when there is no tile. */
   neighbors: number[][];
+  /** Most warmth the stone can hold. */
+  capacity: number;
   /** Every object that must end on its tile, all at once, to win. */
   goals: { object: string; tile: number }[];
   scenery: { asset: "cottage" | "pine" | "birch"; q: number; r: number }[];
@@ -59,8 +64,8 @@ export interface GameObject {
 /** Everything that changes during play. Never mutated: step() returns a new one. */
 export interface GameState {
   player: number;
-  /** Warmth held in the warmstone: 0 or 1. */
-  carried: 0 | 1;
+  /** Warmth held in the warmstone, 0..level.capacity. */
+  carried: number;
   /** Per-tile temperature offset in -1..1. Only water tiles may leave 0. */
   offsets: number[];
   objects: GameObject[];

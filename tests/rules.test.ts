@@ -419,3 +419,50 @@ describe("rocks, plates and gates", () => {
     ).toThrow();
   });
 });
+
+describe("a stone that holds more than one warmth", () => {
+  const tile = (q: number, r: number, kind: "land" | "water", offset = 0) => ({ q, r, kind, offset });
+  const lv = (capacity: number, carried = 0): Level =>
+    loadLevel({
+      id: "cap",
+      name: "cap",
+      season: "winter",
+      capacity,
+      tiles: [tile(0, 0, "land"), tile(1, 0, "water"), tile(0, 1, "water"), tile(-1, 1, "water"), tile(2, 0, "land")],
+      player: { q: 0, r: 0 },
+      carried,
+      objects: [{ id: "crate", type: "crate", q: 2, r: 0 }],
+      goal: { object: "crate", q: 2, r: 0 },
+    } as unknown as LevelDef);
+
+  it("takes up to the capacity, then says the stone is full", () => {
+    const level = lv(2);
+    const one = run(level, level.initial, [["take", 0]]);
+    expect(one.carried).toBe(1);
+    const two = run(level, one, [["take", 5]]);
+    expect(two.carried).toBe(2);
+    expect(totalWarmth(two)).toBe(0);
+    expect(explainRefusal(level, two, { type: "take", dir: 3 })).toBe("stone_full");
+  });
+
+  it("with one warmth held, both taking and giving are allowed", () => {
+    const level = lv(2);
+    const one = run(level, level.initial, [["take", 0]]);
+    expect(step(level, one, { type: "take", dir: 5 })).not.toBeNull();
+    expect(step(level, one, { type: "give", dir: 5 })).not.toBeNull();
+  });
+
+  it("gives one at a time, and an empty stone cannot give", () => {
+    const level = lv(2);
+    const two = run(level, level.initial, [["take", 0], ["take", 5]]);
+    const gave = run(level, two, [["give", 0]]);
+    expect(gave.carried).toBe(1);
+    expect(explainRefusal(level, level.initial, { type: "give", dir: 0 })).toBe("stone_empty");
+  });
+
+  it("rejects a bad capacity or a stone that starts over capacity", () => {
+    expect(() => lv(0)).toThrow();
+    expect(() => lv(4)).toThrow();
+    expect(() => lv(1, 2)).toThrow();
+  });
+});

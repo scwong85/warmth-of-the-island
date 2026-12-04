@@ -1,6 +1,6 @@
 # Plan: a stone that holds two warmth, and gestures that choose give or take
 
-Status: planned, not built. Decided with the user; build when asked.
+Status: steps 1 and 2 done (measurement, rules and solver support for `capacity`; no UI or level uses it yet). Steps 3 to 5 not built. Decided with the user; build when asked.
 
 ## Why
 With a one-warmth stone the game never has to ask "take or give?": empty means take, full means give. With room for two, a half-full stone can legally do either on a thin-ice tile. Controls must say which, without bringing back a mode switch (see "Touch controls: tap and hold" in docs/m3-ux.md for the data behind that).
@@ -41,6 +41,13 @@ With a one-warmth stone the game never has to ask "take or give?": empty means t
 - `HoldGesture` unit tests: short hold = take, long hold = give, drag in = take, drag out = give, drag back cancels, only-one-legal fires at 0.35 s.
 - Rules tests for capacity 2: take twice, give once, refusals at both limits, conservation on random play, solver cross-check on a capacity-2 level.
 - Browser check: touch drag and hold with CDP touch events; mouse middle-click and right-button drag with Playwright.
+
+## Measurement (step 1, done)
+The existing levels 1 to 10 were solved with the stone set to capacity 2 and 3 (only the capacity changed), and every warmth action in the optimal solution was checked: was the opposite action also legal on that tile?
+- Capacity 2: 41 warmth actions in 208 actions, and **18 of the 41 (44%) were ambiguous**, about 1 action in 12 overall. Capacity 3: similar (levels 1, 2, 4, 5, 6 show 2 to 4 ambiguous per level).
+- So the game cannot infer take or give from context, and the gesture has to choose almost every time a half-full stone is used. Drag and hold duration are core controls, not a safety net, and the first two-warmth level needs a proper tutorial.
+- A bigger stone shortens the old levels (level 9 goes from 33 to 24 actions, level 10 from 39 to 30), so levels must be designed for the capacity, not just re-labelled.
+- Solve times stay fine (levels 5 and 6 take about 15 to 25 s at capacity 2, the rest under 4 s).
 
 ## Order of work
 1. Measure first: with a capacity-2 prototype level set, count how often the half-full thin-ice case is the best move (same method as the controls research). If rare, drag and hold duration are a safety net; if common, they are core and the tutorial gets a dedicated level.

@@ -58,16 +58,16 @@ export function hintFor(level: Level, state: GameState, mode: Mode, input: Input
         : "A load is next to you. In Walk mode, walk into it to push it one tile.";
   }
   if (input === "hold") {
-    return state.carried === 1
+    return state.carried > 0
       ? "Step 2 of 2: your warmstone is full. Press and hold another tile next to you to give it the warmth: it gets warmer and melts."
       : "Tap to walk and push. To freeze ice: press and hold a tile next to you to take its warmth (step 1), then hold another tile to give it away (step 2).";
   }
   if (input === "mouse") {
-    return state.carried === 1
+    return state.carried > 0
       ? "Step 2 of 2: your warmstone is full. Right-click another tile next to you to give it the warmth: it gets warmer and melts."
       : "Left-click to walk and push. To freeze ice: right-click a tile next to you to take its warmth (step 1), then right-click another tile to give it away (step 2).";
   }
-  if (state.carried === 1) {
+  if (state.carried > 0) {
     return mode === "warmth"
       ? "Step 2 of 2: your warmstone is full. Tap another tile next to you to give it the warmth: it gets warmer and melts."
       : "Step 2 of 2: your warmstone is full. Press Warmth, then tap a tile next to you to give the warmth away.";

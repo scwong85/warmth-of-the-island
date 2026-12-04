@@ -16,6 +16,9 @@ export function loadLevel(def: LevelDef): Level {
     return i;
   };
 
+  const capacity = def.capacity ?? 1;
+  if (!Number.isInteger(capacity) || capacity < 1 || capacity > 3) throw new Error(`${def.id}: capacity must be 1, 2 or 3`);
+  if (!Number.isInteger(def.carried) || def.carried < 0 || def.carried > capacity) throw new Error(`${def.id}: carried warmth must be 0..${capacity}`);
   const offsets = def.tiles.map((t) => t.offset ?? 0);
   def.tiles.forEach((t, i) => {
     const o = offsets[i]!;
@@ -62,6 +65,7 @@ export function loadLevel(def: LevelDef): Level {
     id: def.id,
     name: def.name,
     season: def.season,
+    capacity,
     tileKinds: kinds,
     coords: def.tiles.map((t) => ({ q: t.q, r: t.r })),
     neighbors: def.tiles.map((t) =>
@@ -90,8 +94,8 @@ function isStable(level: Level, s: GameState): boolean {
  *
  * move  Walk onto an adjacent tile that carries you. Walking into an object pushes it
  *       one tile further, if that tile exists, is empty and carries the object.
- * take  Lift 1 warmth from an adjacent water tile (offset -1 is the floor). Needs an empty stone.
- * give  Put 1 warmth into an adjacent water tile (offset +1 is the ceiling). Needs a full stone.
+ * take  Lift 1 warmth from an adjacent water tile (offset -1 is the floor). Needs room in the stone.
+ * give  Put 1 warmth into an adjacent water tile (offset +1 is the ceiling). Needs warmth in the stone.
  *
  * An action is refused if it would leave the player or an object on a tile that
  * no longer carries it, so warming a tile under the stove is impossible.
@@ -114,15 +118,15 @@ export function step(level: Level, s: GameState, a: Action): GameState | null {
       break;
     }
     case "take": {
-      if (s.carried !== 0 || level.tileKinds[target] !== "water") return null;
+      if (s.carried >= level.capacity || level.tileKinds[target] !== "water") return null;
       if (s.offsets[target]! <= -1) return null;
-      next = { ...s, carried: 1, offsets: withOffset(s.offsets, target, -1) };
+      next = { ...s, carried: s.carried + 1, offsets: withOffset(s.offsets, target, -1) };
       break;
     }
     case "give": {
-      if (s.carried !== 1 || level.tileKinds[target] !== "water") return null;
+      if (s.carried <= 0 || level.tileKinds[target] !== "water") return null;
       if (s.offsets[target]! >= 1) return null;
-      next = { ...s, carried: 0, offsets: withOffset(s.offsets, target, +1) };
+      next = { ...s, carried: s.carried - 1, offsets: withOffset(s.offsets, target, +1) };
       break;
     }
   }
@@ -180,11 +184,11 @@ export function explainRefusal(level: Level, s: GameState, a: Action): Refusal |
       return supports(level, s, target, "player") ? "unstable" : "sink_player";
     }
     case "take":
-      if (s.carried !== 0) return "stone_full";
+      if (s.carried >= level.capacity) return "stone_full";
       if (level.tileKinds[target] !== "water") return "not_water";
       return s.offsets[target]! <= -1 ? "take_min" : "unstable";
     case "give":
-      if (s.carried !== 1) return "stone_empty";
+      if (s.carried <= 0) return "stone_empty";
       if (level.tileKinds[target] !== "water") return "not_water";
       if (s.offsets[target]! >= 1) return "give_max";
       return s.objects.some((o) => o.tile === target) ? "melt_object" : "unstable";
