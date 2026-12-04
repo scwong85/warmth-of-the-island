@@ -442,7 +442,7 @@ describe("a stone that holds more than one warmth", () => {
     const two = run(level, one, [["take", 5]]);
     expect(two.carried).toBe(2);
     expect(totalWarmth(two)).toBe(0);
-    expect(explainRefusal(level, two, { type: "take", dir: 3 })).toBe("stone_full");
+    expect(explainRefusal(level, two, { type: "take", dir: 4 })).toBe("stone_full");
   });
 
   it("with one warmth held, both taking and giving are allowed", () => {
