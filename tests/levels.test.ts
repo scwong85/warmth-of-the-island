@@ -79,6 +79,18 @@ describe("the A* solver agrees with plain breadth-first search", () => {
   }
 });
 
+describe("levels for the two-warmth stone", () => {
+  for (const id of ["level11", "level12", "level13"]) {
+    it(`${id}: needs capacity 2 (a one-warmth stone cannot finish it)`, () => {
+      const def = LEVEL_DEFS.find((d) => d.id === id)!;
+      expect(def.capacity).toBe(2);
+      const one = solve(loadLevel({ ...def, capacity: 1 }), 2_000_000);
+      expect(one.truncated).toBe(false);
+      expect(one.solution).toBeNull();
+    });
+  }
+});
+
 describe("later levels take thinking, not just a short path", () => {
   for (const id of ["level9", "level10"]) {
     it(`${id}: few shortest plans and at least one first move that ruins the level`, () => {

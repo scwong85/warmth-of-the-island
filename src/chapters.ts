@@ -10,7 +10,7 @@ export interface Chapter {
 }
 
 export const CHAPTERS: Chapter[] = [
-  { id: "winter", name: "Winter", blurb: "Ice carries you. Move warmth to build a way across.", levels: ["level1", "level2", "level3", "level4", "level5", "level6", "level7", "level8", "level9", "level10"] },
+  { id: "winter", name: "Winter", blurb: "Ice carries you. Move warmth to build a way across.", levels: ["level1", "level2", "level3", "level4", "level5", "level6", "level7", "level8", "level9", "level10", "level11", "level12", "level13"] },
   { id: "summer", name: "Summer", blurb: "Boats and rafts float. Coming in a later update.", levels: [], soon: true },
 ];
 

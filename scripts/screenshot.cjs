@@ -171,7 +171,7 @@ async function desktop(browser, steps, steps2) {
   await page.waitForTimeout(1000);
   await page.click("#win-next");
   await page.waitForTimeout(500);
-  check((await page.textContent("#lvl-num")) === "Level 2 of 10", "desktop: next level button should open level 2");
+  check((await page.textContent("#lvl-num")) === "Level 2 of 13", "desktop: next level button should open level 2");
   check((await page.evaluate(() => window.__game.levelId())) === "level2", "desktop: level 2 should be loaded");
   check((await page.textContent("#coach-title")) === "A longer crossing", "desktop: level 2 intro should show");
   await page.screenshot({ path: path.join(OUT, "m3-level2-intro.png") });
@@ -196,7 +196,7 @@ async function desktop(browser, steps, steps2) {
   await page.click("#splash-play");
   check((await page.evaluate(() => window.__game.screen())) === "menu", "desktop: Play should open the level menu");
   check((await page.locator(".lvl.star").count()) === 2, "desktop: both levels should show a star after perfect runs");
-  check((await page.locator(".lvl:disabled").count()) === 7, "desktop: only levels 4 to 10 should be locked after finishing two");
+  check((await page.locator(".lvl:disabled").count()) === 10, "desktop: only levels 4 to 13 should be locked after finishing two");
   await page.screenshot({ path: path.join(OUT, "m3-menu-done.png") });
   await page.click('.lvl[data-index="1"]');
   await page.waitForTimeout(400);
@@ -211,7 +211,7 @@ async function desktop(browser, steps, steps2) {
   await page.click("#opt-reset");
   await page.click("#opt-close");
   check(!(await page.isVisible("#options")), "desktop: Done should close the options");
-  check((await page.locator(".lvl:disabled").count()) === 9, "desktop: erasing progress should lock levels 2 to 10 again");
+  check((await page.locator(".lvl:disabled").count()) === 12, "desktop: erasing progress should lock levels 2 to 13 again");
   check((await page.locator(".lvl.done").count()) === 0, "desktop: erasing progress should clear the scores");
   await context.close();
 }
@@ -284,7 +284,7 @@ async function phone(browser, deviceName, steps, steps2, shot) {
   check((await page.$eval('.lvl[data-index="1"]', (b) => !b.disabled)), `${label}: level 2 should be open after finishing level 1`);
   await page.tap('.lvl[data-index="1"]');
   await page.waitForTimeout(500);
-  check((await page.textContent("#lvl-num")) === "Level 2 of 10", `${label}: the level 2 card should open level 2`);
+  check((await page.textContent("#lvl-num")) === "Level 2 of 13", `${label}: the level 2 card should open level 2`);
   check((await page.textContent("#coach-title")) === "A longer crossing", `${label}: level 2 intro should show`);
   await page.tap("#coach-next");
   await checkBoard(page, `${label} level 2`, vp);
@@ -390,6 +390,39 @@ async function multiPhone(browser) {
   await context.close();
 }
 
+/** Level 11 on a phone: the guided tutorial, then the rest of the shortest solution by taps. */
+async function level11Phone(browser) {
+  const label = "iPhone 13 landscape (level 11)";
+  const { context, page } = await open(browser, { ...devices["iPhone 13 landscape"] }, label, PAGE_URL.replace("level=1", "level=11"));
+  const client = await context.newCDPSession(page);
+  const send = (type, p) => client.send("Input.dispatchTouchEvent", { type, touchPoints: p ? [{ x: p.x, y: p.y }] : [] });
+  const at = (d) => page.evaluate((x) => window.__game.neighbor(x), d);
+  const tap = async (d) => { await send("touchStart", await at(d)); await page.waitForTimeout(60); await send("touchEnd"); await page.waitForTimeout(150); };
+  const dragIn = async (d) => {
+    const me = await page.evaluate(() => window.__game.self());
+    const p = await at(d);
+    await send("touchStart", p);
+    for (let i = 1; i <= 6; i++) { await send("touchMove", { x: p.x - (p.x - me.x) * 0.15 * i, y: p.y - (p.y - me.y) * 0.15 * i }); await page.waitForTimeout(16); }
+    await send("touchEnd");
+    await page.waitForTimeout(200);
+  };
+  check((await page.textContent("#coach-title")) === "A bigger stone", `${label}: intro should show`);
+  await page.tap("#coach-next");
+  await tap(5); await tap(0); await tap(1);
+  check((await page.textContent("#coach-title")) === "Take warmth", `${label}: should reach the take step (${await page.textContent("#coach-title")})`);
+  await dragIn(0);
+  await tap(0);
+  await dragIn(0);
+  check((await page.textContent("#stone-text")).includes("full"), `${label}: the stone should be full (${await page.textContent("#stone-text")})`);
+  await page.screenshot({ path: path.join(OUT, "m3-level11.png") });
+  await page.tap("#coach-next");
+  for (const d of [3, 4, 3, 2, 0, 0, 0, 0, 0]) await tap(d);
+  await page.waitForTimeout(1000);
+  check(await page.isVisible("#win"), `${label}: the win panel should show`);
+  check((await movesOf(page)) === 15, `${label}: 15 moves expected, got ${await movesOf(page)}`);
+  await context.close();
+}
+
 async function screens(browser) {
   const label = "screens";
   const context = await browser.newContext({ ...devices["iPhone 13 landscape"] });
@@ -477,6 +510,7 @@ async function main() {
     await phone(browser, "Pixel 7 landscape", steps, steps2, "pixel");
     await holdPhone(browser, steps);
     await multiPhone(browser);
+    await level11Phone(browser);
     await screens(browser);
     await portrait(browser);
   } finally {

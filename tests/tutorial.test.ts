@@ -2,11 +2,44 @@ import { describe, expect, it } from "vitest";
 import level1Def from "../levels/level1.json";
 import { loadLevel, solve, type LevelDef } from "../src/rules/index.ts";
 import { REFUSAL_TEXT } from "../src/ui/messages.ts";
+import { LEVEL_DEFS } from "../src/levels.ts";
 import { hintFor, previewActions } from "../src/ui/preview.ts";
 import { Session } from "../src/ui/session.ts";
-import { LEVEL1_TUTORIAL, LEVEL1_TUTORIAL_HOLD, LEVEL1_TUTORIAL_MOUSE, LEVEL2_INTRO, LEVEL3_INTRO, LEVEL4_INTRO, LEVEL7_INTRO, LEVEL8_INTRO, Tutorial, tutorialFor } from "../src/ui/tutorial.ts";
+import { LEVEL1_TUTORIAL, LEVEL1_TUTORIAL_HOLD, LEVEL1_TUTORIAL_MOUSE, LEVEL2_INTRO, LEVEL3_INTRO, LEVEL4_INTRO, LEVEL7_INTRO, LEVEL8_INTRO, LEVEL12_INTRO, Tutorial, level11Tutorial, tutorialFor } from "../src/ui/tutorial.ts";
 
 const level = loadLevel(level1Def as LevelDef);
+
+describe("level 11 tutorial (stone of two)", () => {
+  const def = LEVEL_DEFS.find((d) => d.id === "level11")!;
+  for (const input of ["mouse", "hold", "touch"] as const) {
+    it(`${input}: can be played to the end and the level stays winnable`, () => {
+      const l11 = loadLevel(def);
+      const session = new Session(l11);
+      const t = new Tutorial(level11Tutorial(input));
+      let guard = 0;
+      while (!t.done && guard++ < 50) {
+        const w = t.step.wait;
+        if (w.kind === "ack") expect(t.onNext()).toBe(true);
+        else if (w.kind === "mode") expect(t.onMode(w.mode)).toBe(true);
+        else {
+          expect(w.type === "move" ? session.move(w.dir) : session.take(w.dir), `step "${t.step.title}"`).toBe(true);
+          expect(t.onAction(w.type, w.dir)).toBe(true);
+          expect(solve(l11, 2_000_000, session.state).solution).not.toBeNull();
+        }
+      }
+      expect(t.done).toBe(true);
+      expect(session.state.carried).toBe(2);
+      for (const s of level11Tutorial(input)) {
+        expect(s.title.length).toBeLessThanOrEqual(24);
+        expect(s.text.length).toBeLessThanOrEqual(190);
+      }
+    });
+  }
+  it("is registered for level 11 and 12", () => {
+    expect(tutorialFor("level11", "mouse")).toEqual(level11Tutorial("mouse"));
+    expect(tutorialFor("level12")).toBe(LEVEL12_INTRO);
+  });
+});
 
 describe("tutorial script", () => {
   it("can be played to the end with the prescribed actions, and the level stays winnable at every step", () => {

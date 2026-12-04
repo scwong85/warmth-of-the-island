@@ -175,6 +175,63 @@ export const LEVEL1_TUTORIAL_HOLD: TutorialStep[] = LEVEL1_TUTORIAL.filter((s) =
   }
 });
 
+/** Level 12 has no scripted moves: it only says what the longer hold is for. */
+export const LEVEL12_INTRO: TutorialStep[] = [
+  {
+    title: "Give some back",
+    text: "With a stone of two you may need to give one unit away while keeping the other. A short hold takes, a long hold gives. Dragging toward you takes, away gives.",
+    guides: [{ kind: "stove" }, { kind: "goal" }],
+    wait: { kind: "ack" },
+  },
+];
+
+/**
+ * Level 11 brings in the stone that holds two. The scripted moves are the start of its shortest
+ * solution: walk to the strait, take warmth from the first tile, step onto it, take from the next.
+ * No warmth is ever given away, which one unit could not do. Classic touch needs the Take and Walk buttons.
+ */
+const LEVEL11_ACTIONS: ["move" | "take", Dir][] = [["move", 5], ["move", 0], ["move", 1], ["take", 0], ["move", 0], ["take", 0]];
+export function level11Tutorial(input: Input): TutorialStep[] {
+  const takeText: Record<Input, string> = {
+    mouse: "Right-click the glowing tile to take its warmth. It freezes thick.",
+    hold: "Drag the glowing tile toward you, or hold it, to take its warmth. It freezes thick.",
+    touch: "Tap the glowing tile to take its warmth. It freezes thick.",
+  };
+  const steps: TutorialStep[] = [
+    {
+      title: "A bigger stone",
+      text: "Your warmstone now holds two warmth. Take from two tiles without giving any away, and you can freeze two tiles before you ever put warmth down.",
+      guides: [{ kind: "keeper" }],
+      wait: { kind: "ack" },
+    },
+  ];
+  let prev: "move" | "take" = "move";
+  for (const [type, dir] of LEVEL11_ACTIONS) {
+    if (input === "touch" && type !== prev) {
+      const mode = type === "take" ? "take" : "walk";
+      steps.push({
+        title: type === "take" ? "Press Take" : "Press Walk",
+        text: type === "take" ? "Take and Give are separate buttons now. Press Take on the right." : "Press Walk on the right to move again.",
+        guides: [{ kind: "mode", mode }],
+        wait: { kind: "mode", mode },
+      });
+    }
+    steps.push(
+      type === "move"
+        ? { title: "Walk", text: "Walk to the glowing tile.", guides: [{ kind: "tile", dir }], wait: { kind: "action", type, dir } }
+        : { title: "Take warmth", text: takeText[input], guides: [{ kind: "tile", dir }], wait: { kind: "action", type, dir } },
+    );
+    prev = type;
+  }
+  steps.push({
+    title: "Two in the stone",
+    text: "The stone shows 2 of 2. Both tiles are thick ice now. Walk back, push the stove across, and watch the glow around you.",
+    guides: [],
+    wait: { kind: "ack" },
+  });
+  return steps;
+}
+
 export function tutorialFor(levelId: string, input: Input = "touch"): TutorialStep[] | null {
   if (levelId === "level1") return input === "mouse" ? LEVEL1_TUTORIAL_MOUSE : input === "hold" ? LEVEL1_TUTORIAL_HOLD : LEVEL1_TUTORIAL;
   if (levelId === "level2") return LEVEL2_INTRO;
@@ -182,6 +239,8 @@ export function tutorialFor(levelId: string, input: Input = "touch"): TutorialSt
   if (levelId === "level4") return LEVEL4_INTRO;
   if (levelId === "level7") return LEVEL7_INTRO;
   if (levelId === "level8") return LEVEL8_INTRO;
+  if (levelId === "level11") return level11Tutorial(input);
+  if (levelId === "level12") return LEVEL12_INTRO;
   return null;
 }
 

@@ -165,8 +165,8 @@ function refresh(): void {
   $("stone").classList.toggle("full", full);
   const cap = level.capacity;
   $("stone-text").textContent =
-    cap > 1 && state.carried > 0 && !full
-      ? `Warmstone ${state.carried} of ${cap}. TAKE more or GIVE it`
+    cap > 1 && state.carried > 0
+      ? `Warmstone ${state.carried} of ${cap}${full ? ", full" : ""}. TAKE or GIVE`
       : full
         ? "Warmstone full. Now GIVE it to a tile"
         : "Warmstone empty. First TAKE warmth";
@@ -327,7 +327,7 @@ function nudgeTutorial(tile: number): void {
   const verb = input === "mouse" ? "Left-click" : "Tap";
   const hold = input === "hold";
   let text = "Read the step on the left, then press Next.";
-  if (w.kind === "mode") text = `Press the ${w.mode === "warmth" ? "Warmth" : "Walk"} button on the right to continue.`;
+  if (w.kind === "mode") text = `Press the ${w.mode === "warmth" ? "Warmth" : w.mode === "take" ? "Take" : w.mode === "give" ? "Give" : "Walk"} button on the right to continue.`;
   if (w.kind === "action") {
     if (hold) {
       text =
@@ -342,7 +342,7 @@ function nudgeTutorial(tile: number): void {
     } else {
       text =
         tile === tileFor(w.dir)
-          ? `First press ${w.type === "move" ? "Walk" : "Warmth"} on the right, then tap the glowing tile.`
+          ? `First press ${w.type === "move" ? "Walk" : level.capacity > 1 ? (w.type === "take" ? "Take" : "Give") : "Warmth"} on the right, then tap the glowing tile.`
           : `${verb} the glowing tile to continue.`;
     }
   }

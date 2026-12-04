@@ -41,3 +41,9 @@ Difficulty is measured, not guessed: `npm run analyze -- levels/levelN.json`. Le
 Stars: one for finishing, a second for matching the shortest solution.
 
 Next mechanic ideas: deep pond (warmth bank), sliding ice, seasons and boats (summer chapter).
+
+## Levels for the two-warmth stone (capacity 2)
+Found with a hill-climb generator whose score is "capacity 2 saves a lot versus capacity 1", then checked by `tests/levels.test.ts`: a one-warmth stone cannot finish any of them. All three are 9 to 10 columns by 5 rows with a rock border and a stove only.
+- **Level 11, A Bigger Stone** (par 15, 2 shortest plans): two strait tiles to freeze and nowhere near to dump warmth. The shortest solution takes from both tiles and never gives. Guided tutorial (walk, take, step on the ice, take again), with Take/Walk button steps for classic touch.
+- **Level 12, Two at Once** (par 21, 28 plans): a three-tile strait with the dump pools far away. Intro card about the long hold (give).
+- **Level 13, Warm Hands** (par 23, 52 plans): the same idea with boulders in the way. No intro.
