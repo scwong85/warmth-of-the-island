@@ -248,7 +248,8 @@ function refresh(): void {
   // what a click or tap on each neighbouring tile would do
   for (const c of chips) c.el.remove();
   chips = [];
-  if (!session.won) {
+  // on a phone the markers hide the board: only the tutorial gets them
+  if (!session.won && (input === "mouse" || tut)) {
     const rows: { tile: number; walk?: TilePreview; take?: TilePreview; give?: TilePreview }[] = [];
     for (const dir of DIRS) {
       const walk = previewOne(level, state, dir, "move") ?? undefined;
