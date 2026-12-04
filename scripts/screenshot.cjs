@@ -38,6 +38,8 @@ async function open(browser, contextOptions, label, url = PAGE_URL, classic = fa
   return { context, page };
 }
 
+/** Keyboard: plain key walks, Shift takes, Alt gives. */
+const keyFor = (type, key) => (type === "move" ? key : (type === "take" ? "Shift+" : "Alt+") + key.toUpperCase());
 const movesOf = async (page) => Number(await page.textContent("#moves"));
 
 /** Every tile on screen, none under a HUD panel, and a usable tap distance between neighbours. */
@@ -81,7 +83,9 @@ async function desktop(browser, steps, steps2) {
   await page.screenshot({ path: path.join(OUT, "m3-orb.png") });
   const sw = await at(() => window.__game.neighbor(4));
   await page.mouse.click(sw.x, sw.y, { button: "right" });
-  check((await movesOf(page)) === 3, "desktop: right-click gives");
+  check((await movesOf(page)) === 2, "desktop: right-click must not give");
+  await page.mouse.click(sw.x, sw.y, { button: "middle" });
+  check((await movesOf(page)) === 3, "desktop: middle-click gives");
   await page.click("#coach-next");
   check((await page.textContent("#coach-title")).includes("stove"), "desktop: coach should switch to the goal hint");
   await page.screenshot({ path: path.join(OUT, "m3-start.png") });
@@ -101,7 +105,7 @@ async function desktop(browser, steps, steps2) {
   for (let i = 0; i < steps.length; i++) {
     const [type, dir] = steps[i];
     const key = LETTER[dir];
-    await page.keyboard.press(type === "move" ? key : "Shift+" + key.toUpperCase());
+    await page.keyboard.press(keyFor(type, key));
     await page.waitForTimeout(60);
     if (i === 7) {
       await page.waitForTimeout(400);
@@ -129,6 +133,25 @@ async function desktop(browser, steps, steps2) {
   await page.mouse.click(ne.x, ne.y, { button: "right" });
   check((await page.textContent("#stone-text")).includes("GIVE"), "desktop: right-click should take warmth");
   check((await page.locator(".orb").count()) > 0, "desktop: taking warmth should show the flying orb");
+  // right-button drag: away from the keeper gives, toward takes
+  const selfAt = await at(() => window.__game.self());
+  const sw2 = await at(() => window.__game.neighbor(4));
+  const awayX = sw2.x + (sw2.x - selfAt.x) * 0.5;
+  const awayY = sw2.y + (sw2.y - selfAt.y) * 0.5;
+  await page.mouse.move(sw2.x, sw2.y);
+  await page.mouse.down({ button: "right" });
+  await page.mouse.move(awayX, awayY, { steps: 6 });
+  check(await page.isVisible(".dragpill.show"), "desktop: dragging should show the pill");
+  await page.mouse.up({ button: "right" });
+  check((await page.textContent("#stone-text")).includes("TAKE"), "desktop: right-drag away should give");
+  await page.mouse.move(sw2.x, sw2.y);
+  await page.mouse.down({ button: "right" });
+  await page.mouse.move(sw2.x - (awayX - sw2.x), sw2.y - (awayY - sw2.y), { steps: 6 });
+  await page.mouse.up({ button: "right" });
+  check((await page.textContent("#stone-text")).includes("GIVE"), "desktop: right-drag toward should take");
+  await page.keyboard.press("u");
+  await page.keyboard.press("u");
+  check((await movesOf(page)) === 1, "desktop: undo should take the two drags back");
   const mu = await page.locator("#music").boundingBox();
   check(mu && mu.width >= 44 && mu.height >= 44, "desktop: music button too small");
   await page.click("#music");
@@ -144,7 +167,7 @@ async function desktop(browser, steps, steps2) {
   await page.keyboard.press("r");
 
   // finish level 1 again and go on to level 2 with the win card button
-  for (const [type, dir] of steps) await page.keyboard.press(type === "move" ? LETTER[dir] : "Shift+" + LETTER[dir].toUpperCase());
+  for (const [type, dir] of steps) await page.keyboard.press(keyFor(type, LETTER[dir]));
   await page.waitForTimeout(1000);
   await page.click("#win-next");
   await page.waitForTimeout(500);
@@ -157,7 +180,7 @@ async function desktop(browser, steps, steps2) {
   await page.screenshot({ path: path.join(OUT, "m3-level2-start.png") });
   for (let i = 0; i < steps2.length; i++) {
     const [type, dir] = steps2[i];
-    await page.keyboard.press(type === "move" ? LETTER[dir] : "Shift+" + LETTER[dir].toUpperCase());
+    await page.keyboard.press(keyFor(type, LETTER[dir]));
     await page.waitForTimeout(50);
     if (i === 12) { await page.waitForTimeout(400); await page.screenshot({ path: path.join(OUT, "m3-level2-mid.png") }); }
   }
@@ -325,6 +348,48 @@ async function holdPhone(browser, steps) {
   await context.close();
 }
 
+/** A warmstone of two (?capacity=2, test only): hold = take, long hold = give, drag toward = take, drag away = give. */
+async function multiPhone(browser) {
+  const label = "iPhone 13 landscape (two-warmth stone)";
+  const { context, page } = await open(browser, { ...devices["iPhone 13 landscape"] }, label, PAGE_URL.replace("?test", "?test&capacity=2"));
+  const client = await context.newCDPSession(page);
+  const send = (type, p) => client.send("Input.dispatchTouchEvent", { type, touchPoints: p ? [{ x: p.x, y: p.y }] : [] });
+  const at = (d) => page.evaluate((x) => window.__game.neighbor(x), d);
+  const stone = () => page.textContent("#stone-text");
+  await page.tap("#coach-skip");
+  for (let i = 0; i < 3 && (await page.isVisible("#coach-skip")); i++) await page.tap("#coach-skip");
+  await page.waitForTimeout(200);
+  const hold = async (p, ms) => { await send("touchStart", p); await page.waitForTimeout(ms); await send("touchEnd"); await page.waitForTimeout(150); };
+  const drag = async (dir, away) => {
+    const me = await page.evaluate(() => window.__game.self());
+    const p = await at(dir);
+    const k = away ? 1 : -1;
+    await send("touchStart", p);
+    for (let i = 1; i <= 6; i++) { await send("touchMove", { x: p.x + k * (p.x - me.x) * 0.15 * i, y: p.y + k * (p.y - me.y) * 0.15 * i }); await page.waitForTimeout(16); }
+    check(await page.isVisible(".dragpill.show"), `${label}: dragging should show the pill`);
+    await send("touchEnd");
+    await page.waitForTimeout(150);
+  };
+  await hold(await at(0), 60); // walk
+  check((await movesOf(page)) === 1, `${label}: tap walks`);
+  await hold(await at(2), 450); // only take is legal: fires at the first threshold
+  check((await movesOf(page)) === 2 && (await stone()).includes("1 of 2"), `${label}: a hold takes one unit (${await stone()})`);
+  await send("touchStart", await at(4));
+  await page.waitForTimeout(500);
+  check(await page.isVisible(".dragpill.show"), `${label}: a hold with both legal should wait and say so`);
+  check((await movesOf(page)) === 2, `${label}: nothing fires before release when both are legal`);
+  await page.waitForTimeout(350);
+  await page.screenshot({ path: path.join(OUT, "m3-hold-give.png") });
+  await send("touchEnd");
+  await page.waitForTimeout(150);
+  check((await movesOf(page)) === 3 && (await stone()).includes("empty"), `${label}: a long hold gives (${await stone()})`);
+  await drag(4, false);
+  check((await movesOf(page)) === 4 && (await stone()).includes("1 of 2"), `${label}: dragging toward the keeper takes (${await stone()})`);
+  await drag(4, true);
+  check((await movesOf(page)) === 5 && (await stone()).includes("empty"), `${label}: dragging away gives (${await stone()})`);
+  await context.close();
+}
+
 async function screens(browser) {
   const label = "screens";
   const context = await browser.newContext({ ...devices["iPhone 13 landscape"] });
@@ -411,6 +476,7 @@ async function main() {
     await phone(browser, "iPhone 13 landscape", steps, steps2, "phone");
     await phone(browser, "Pixel 7 landscape", steps, steps2, "pixel");
     await holdPhone(browser, steps);
+    await multiPhone(browser);
     await screens(browser);
     await portrait(browser);
   } finally {

@@ -5,8 +5,8 @@ import { interpretKey } from "../src/ui/keys.ts";
 import { Session } from "../src/ui/session.ts";
 
 const level = loadLevel(level1Def as LevelDef);
-const key = (code: string, mods: Partial<{ shiftKey: boolean; ctrlKey: boolean; metaKey: boolean }> = {}) =>
-  interpretKey({ code, shiftKey: false, ctrlKey: false, metaKey: false, ...mods });
+const key = (code: string, mods: Partial<{ shiftKey: boolean; altKey: boolean; ctrlKey: boolean; metaKey: boolean }> = {}) =>
+  interpretKey({ code, shiftKey: false, altKey: false, ctrlKey: false, metaKey: false, ...mods });
 
 describe("Session", () => {
   it("starts at the initial state with no moves", () => {
@@ -78,8 +78,9 @@ describe("interpretKey", () => {
     expect(key("KeyC")).toEqual({ kind: "move", dir: 5 });
   });
 
-  it("shift turns a direction into a transfer", () => {
-    expect(key("KeyD", { shiftKey: true })).toEqual({ kind: "transfer", dir: 0 });
+  it("shift takes and alt gives", () => {
+    expect(key("KeyD", { shiftKey: true })).toEqual({ kind: "take", dir: 0 });
+    expect(key("KeyD", { altKey: true })).toEqual({ kind: "give", dir: 0 });
   });
 
   it("undo and restart keys, with Ctrl+Z beating the Z direction", () => {
@@ -96,18 +97,20 @@ describe("interpretKey", () => {
   });
 });
 
-import { HoldGesture, HOLD_SLOP_PX, mouseAction, pointerAction, toggleMode } from "../src/ui/pointer.ts";
+import { DRAG_PX, GIVE_MS, HOLD_MS, HOLD_SLOP_PX, PressGesture, mouseAction, pointerAction, toggleMode } from "../src/ui/pointer.ts";
 
 describe("pointerAction", () => {
   it("left click or tap follows the mode", () => {
     expect(pointerAction(0, "walk")).toBe("move");
     expect(pointerAction(0, "warmth")).toBe("transfer");
+    expect(pointerAction(0, "take")).toBe("take");
+    expect(pointerAction(0, "give")).toBe("give");
   });
 
-  it("right click always transfers, other buttons do nothing", () => {
-    expect(pointerAction(2, "walk")).toBe("transfer");
-    expect(pointerAction(2, "warmth")).toBe("transfer");
-    expect(pointerAction(1, "walk")).toBeNull();
+  it("right click always takes, middle click always gives", () => {
+    expect(pointerAction(2, "walk")).toBe("take");
+    expect(pointerAction(1, "walk")).toBe("give");
+    expect(pointerAction(3, "walk")).toBeNull();
   });
 
   it("toggles between the two modes", () => {
@@ -116,45 +119,82 @@ describe("pointerAction", () => {
   });
 });
 
-describe("mouseAction", () => {
-  it("left click walks or pushes and right click takes or gives, with no mode involved", () => {
+describe("mouseAction (strict buttons)", () => {
+  it("left walks or pushes, right takes, middle gives", () => {
     expect(mouseAction(0)).toBe("move");
-    expect(mouseAction(2)).toBe("transfer");
-    expect(mouseAction(1)).toBeNull();
+    expect(mouseAction(2)).toBe("take");
+    expect(mouseAction(1)).toBe("give");
+    expect(mouseAction(4)).toBeNull();
   });
 });
 
-describe("HoldGesture (tap and hold on touch)", () => {
-  it("a quick lift is a tap and never fires", () => {
-    const g = new HoldGesture();
+describe("PressGesture", () => {
+  const east = { x: 1, y: 0 }; // the tile is to the right of the keeper
+  const both = { canTake: true, canGive: true, axis: east, fallback: "take" as "take" | "give" };
+  const make = (o: Partial<typeof both> = {}) => {
+    const g = new PressGesture({ ...both, ...o });
     g.down(100, 100);
-    expect(g.up()).toBe("tap");
-    expect(g.fire()).toBe(false); // the timer firing after the lift does nothing
+    return g;
+  };
+
+  it("a quick lift is a tap", () => {
+    expect(make().up(120)).toEqual({ kind: "tap" });
   });
 
-  it("staying down fires once as a hold, and lifting afterwards is not a tap", () => {
-    const g = new HoldGesture();
-    g.down(100, 100);
-    expect(g.fire()).toBe(true);
-    expect(g.fire()).toBe(false);
-    expect(g.up()).toBeNull();
+  it("with both legal, a hold takes and a longer hold gives, on release", () => {
+    const g = make();
+    expect(g.autoFire(HOLD_MS)).toBeNull(); // must wait: the player may keep holding to give
+    expect(g.holdIntent(HOLD_MS - 1)).toBeNull();
+    expect(g.up(HOLD_MS)).toEqual({ kind: "warm", how: "hold", intent: "take" });
+    expect(make().up(GIVE_MS - 1)).toEqual({ kind: "warm", how: "hold", intent: "take" });
+    expect(make().up(GIVE_MS)).toEqual({ kind: "warm", how: "hold", intent: "give" });
   });
 
-  it("small drift is fine, a big drift cancels both the tap and the hold", () => {
-    const g = new HoldGesture();
-    g.down(100, 100);
-    expect(g.move(100 + HOLD_SLOP_PX - 1, 100)).toBe(true);
-    expect(g.move(100 + HOLD_SLOP_PX + 20, 100)).toBe(false);
-    expect(g.fire()).toBe(false);
-    expect(g.up()).toBeNull();
+  it("with only one legal, it fires at the first threshold", () => {
+    expect(make({ canGive: false }).autoFire(HOLD_MS - 1)).toBeNull();
+    expect(make({ canGive: false }).autoFire(HOLD_MS)).toBe("take");
+    expect(make({ canTake: false }).autoFire(HOLD_MS)).toBe("give");
   });
 
-  it("can be reused for the next press", () => {
-    const g = new HoldGesture();
-    g.down(0, 0);
-    g.cancel();
-    expect(g.pressing).toBe(false);
-    g.down(5, 5);
-    expect(g.up()).toBe("tap");
+  it("with neither legal, the hold tries the fallback so the refusal makes sense", () => {
+    expect(make({ canTake: false, canGive: false, fallback: "give" }).autoFire(HOLD_MS)).toBe("give");
+  });
+
+  it("dragging toward the keeper takes and away gives, once far enough", () => {
+    const toward = make();
+    toward.move(100 - DRAG_PX + 1, 100);
+    expect(toward.dragIntent).toBeNull();
+    toward.move(100 - DRAG_PX, 100);
+    expect(toward.up(80)).toEqual({ kind: "warm", how: "drag", intent: "take" });
+    const away = make();
+    away.move(100 + DRAG_PX, 100);
+    expect(away.dragging).toBe(true);
+    expect(away.autoFire(HOLD_MS)).toBeNull(); // a drag never becomes a hold
+    expect(away.up(2000)).toEqual({ kind: "warm", how: "drag", intent: "give" });
+  });
+
+  it("dragging back cancels, and a sideways drag does nothing", () => {
+    const g = make();
+    g.move(100 + 40, 100);
+    g.move(100 + 5, 100);
+    expect(g.dragIntent).toBeNull();
+    expect(g.up(50)).toBeNull();
+    const side = make();
+    side.move(100, 100 + 40);
+    expect(side.up(50)).toBeNull();
+  });
+
+  it("small drift stays a tap", () => {
+    const g = make();
+    g.move(100 + HOLD_SLOP_PX - 1, 100);
+    expect(g.dragging).toBe(false);
+    expect(g.up(50)).toEqual({ kind: "tap" });
+  });
+
+  it("follows a diagonal axis", () => {
+    const d = Math.SQRT1_2;
+    const g = make({ axis: { x: d, y: d } });
+    g.move(100 + 30, 100 + 30);
+    expect(g.up(0)).toEqual({ kind: "warm", how: "drag", intent: "give" });
   });
 });

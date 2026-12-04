@@ -7,8 +7,8 @@ import { BoardView } from "./render/board.ts";
 import { loadAssets, type Assets } from "./render/assets.ts";
 import { interpretKey } from "./ui/keys.ts";
 import { refusalText, SELF_TILE, TOO_FAR } from "./ui/messages.ts";
-import { HoldGesture, HOLD_MS, mouseAction, pointerAction, type Input, type Mode } from "./ui/pointer.ts";
-import { hintFor, previewActions, type TilePreview } from "./ui/preview.ts";
+import { GIVE_MS, HOLD_MS, PressGesture, mouseAction, pointerAction, type Input, type Intent, type Mode } from "./ui/pointer.ts";
+import { hintFor, previewOne, type TilePreview } from "./ui/preview.ts";
 import { Music } from "./ui/music.ts";
 import { Progress, type Store } from "./ui/progress.ts";
 import { Session } from "./ui/session.ts";
@@ -129,19 +129,25 @@ function tileFor(dir: Dir): number {
   return level.neighbors[session.state.player]![dir]!;
 }
 
-const badge = (k: "L" | "R") =>
-  input === "hold" ? `<i class="k word ${k}">${k === "L" ? "tap" : "hold"}</i>` : `<i class="k ${k}">${k}</i>`;
+type Badge = "L" | "R" | "M" | "hold" | "long";
+/** The little key on a marker: a mouse button letter, or for a finger the word (tap, hold, long hold). */
+const badge = (k: Badge) => {
+  const word = { L: "tap", R: "hold", M: "hold", hold: "hold", long: "long" }[k];
+  return input === "hold" ? `<i class="k word ${k === "long" ? "M" : "R"}">${word}</i>` : `<i class="k ${k}">${k}</i>`;
+};
 
-/** Text of the marker on one neighbouring tile. A mouse shows both buttons, touch shows only the current mode. */
-function chipFor(walk: TilePreview | undefined, warm: TilePreview | undefined): { html: string; cls: string } {
+/** Text of the marker on one neighbouring tile. Mouse and finger show every legal action, classic touch only the current mode. */
+function chipFor(walk?: TilePreview, take?: TilePreview, give?: TilePreview): { html: string; cls: string } {
   const lines: string[] = [];
   const usable = (p: TilePreview | undefined): p is TilePreview => p !== undefined && p.kind !== "blocked";
   const withBadge = input !== "touch";
-  if (usable(walk)) lines.push(`${withBadge ? badge("L") : ""}${walk.kind === "push" ? "Push" : "Walk"}`);
   const short = (e?: string) => (e ?? "").replace("open water", "water").replace(" ice", ""); // keeps neighbouring chips from overlapping
-  if (usable(warm)) lines.push(`${withBadge ? badge("R") : ""}${warm.kind === "take" ? "Take" : "Give"} → ${short(warm.effect)}`);
+  if (usable(walk)) lines.push(`${withBadge ? badge("L") : ""}${walk.kind === "push" ? "Push" : "Walk"}`);
+  if (usable(take)) lines.push(`${withBadge ? badge("R") : ""}Take → ${short(take.effect)}`);
+  // on a finger, a give that has no take beside it needs only the first hold
+  if (usable(give)) lines.push(`${withBadge ? badge(input === "hold" && !usable(take) ? "hold" : input === "hold" ? "long" : "M") : ""}Give → ${short(give.effect)}`);
   if (lines.length === 0) return { html: "✕", cls: "blocked" };
-  const only = lines.length === 1 ? (usable(walk) ? walk.kind : warm!.kind) : "combo";
+  const only = lines.length === 1 ? (usable(walk) ? walk.kind : usable(take) ? "take" : "give") : "combo";
   return { html: lines.map((l) => `<span class="ln">${l}</span>`).join(""), cls: only };
 }
 
@@ -157,21 +163,32 @@ function refresh(): void {
   $("moves").textContent = String(session.moves);
   const full = state.carried >= level.capacity;
   $("stone").classList.toggle("full", full);
-  $("stone-text").textContent = full ? "Warmstone full. Now GIVE it to a tile" : "Warmstone empty. First TAKE warmth";
+  const cap = level.capacity;
+  $("stone-text").textContent =
+    cap > 1 && state.carried > 0 && !full
+      ? `Warmstone ${state.carried} of ${cap}. TAKE more or GIVE it`
+      : full
+        ? "Warmstone full. Now GIVE it to a tile"
+        : "Warmstone empty. First TAKE warmth";
 
+  const multi = level.capacity > 1;
+  document.body.dataset.cap = multi ? "multi" : "one";
   $("mode-walk").classList.toggle("active", mode === "walk");
   $("mode-warmth").classList.toggle("active", mode === "warmth");
+  $("mode-take").classList.toggle("active", mode === "take");
+  $("mode-give").classList.toggle("active", mode === "give");
   $("mode-warmth").classList.toggle("take", !full);
   $("mode-warmth").classList.toggle("give", full);
   $("warmth-sub").textContent = full ? "give" : "take";
-  $("mh-right").textContent = full ? "Give warmth" : "Take warmth";
   const holdUi = input === "hold";
-  $("mh-l-key").textContent = holdUi ? "tap" : "L";
-  $("mh-r-key").textContent = holdUi ? "hold" : "R";
-  $("mh-l-key").classList.toggle("word", holdUi);
-  $("mh-r-key").classList.toggle("word", holdUi);
-  $("mh-l-name").textContent = holdUi ? "Tap" : "Left-click";
-  $("mh-r-name").textContent = holdUi ? "Hold" : "Right-click";
+  const keys = holdUi ? ["tap", "hold", "long"] : ["L", "R", "M"];
+  const names = holdUi ? ["Tap", "Hold", "Long hold"] : ["Left-click", "Right-click", "Middle-click"];
+  (["l", "r", "m"] as const).forEach((id, n) => {
+    $(`mh-${id}-key`).textContent = keys[n]!;
+    $(`mh-${id}-key`).classList.toggle("word", holdUi);
+    $(`mh-${id}-name`).textContent = names[n]!;
+  });
+  $("mh-drag").textContent = holdUi ? "Or drag toward you to take, away to give" : "Right-drag toward you to take, away to give";
   ($("undo") as HTMLButtonElement).disabled = tut || session.moves === 0;
   ($("restart") as HTMLButtonElement).disabled = tut || session.moves === 0;
 
@@ -216,6 +233,8 @@ function refresh(): void {
   view.setGuides(guideTiles);
   $("mode-walk").classList.toggle("guided", guideMode === "walk");
   $("mode-warmth").classList.toggle("guided", guideMode === "warmth");
+  $("mode-take").classList.toggle("guided", guideMode === "take");
+  $("mode-give").classList.toggle("guided", guideMode === "give");
 
   // name the things: always at first, so nobody has to guess who "you" are
   const early = !tut && !session.won;
@@ -230,24 +249,24 @@ function refresh(): void {
   for (const c of chips) c.el.remove();
   chips = [];
   if (!session.won) {
-    const walkAll = previewActions(level, state, "walk");
-    const warmAll = previewActions(level, state, "warmth");
-    const rows: { tile: number; walk?: TilePreview; warm?: TilePreview }[] = [];
+    const rows: { tile: number; walk?: TilePreview; take?: TilePreview; give?: TilePreview }[] = [];
     for (const dir of DIRS) {
-      const walk = walkAll.find((p) => p.dir === dir);
-      const warm = warmAll.find((p) => p.dir === dir);
-      const tile = (walk ?? warm)?.tile;
-      if (tile === undefined) continue;
+      const walk = previewOne(level, state, dir, "move") ?? undefined;
+      const take = previewOne(level, state, dir, "take") ?? undefined;
+      const give = previewOne(level, state, dir, "give") ?? undefined;
+      const tile = tileFor(dir);
+      if (tile < 0 || (!walk && !take && !give)) continue;
       if (step) {
         if (step.wait.kind !== "action" || step.wait.dir !== dir) continue;
-        rows.push(step.wait.type === "move" ? { tile, walk } : { tile, warm });
-      } else if (input !== "touch") rows.push({ tile, walk, warm });
-      else rows.push(mode === "walk" ? { tile, walk } : { tile, warm });
+        const t = step.wait.type;
+        rows.push(t === "move" ? { tile, walk } : t === "take" ? { tile, take } : { tile, give });
+      } else if (input !== "touch") rows.push({ tile, walk, take, give });
+      else if (mode === "walk") rows.push({ tile, walk });
+      else if (mode === "take" || (mode === "warmth" && state.carried === 0)) take && rows.push({ tile, take });
+      else give && rows.push({ tile, give });
     }
     for (const r of rows) {
-      const c = chipFor(r.walk, r.warm);
-      // touch in Warmth mode skips land: nothing to take or give there
-      if (input === "touch" && !step && mode === "warmth" && !r.warm) continue;
+      const c = chipFor(r.walk, r.take, r.give);
       const el = document.createElement("div");
       el.className = `chip ${c.cls}${step ? " guided" : ""}`;
       el.innerHTML = c.html;
@@ -310,10 +329,14 @@ function nudgeTutorial(tile: number): void {
   if (w.kind === "mode") text = `Press the ${w.mode === "warmth" ? "Warmth" : "Walk"} button on the right to continue.`;
   if (w.kind === "action") {
     if (hold) {
-      const how = w.type === "move" ? "Tap" : "Press and hold";
-      text = `${how} the glowing tile${w.type === "move" ? "" : " until the ring fills"} to continue.`;
+      text =
+        w.type === "move"
+          ? "Tap the glowing tile to continue."
+          : w.type === "take"
+            ? "Drag the glowing tile toward you, or press and hold it, to continue."
+            : "Drag the glowing tile away from you, or press and hold it, to continue.";
     } else if (input === "mouse") {
-      const click = w.type === "move" ? "Left-click" : "Right-click";
+      const click = w.type === "move" ? "Left-click" : w.type === "take" ? "Right-click" : "Middle-click";
       text = tile === tileFor(w.dir) ? `Use ${click.toLowerCase()} on the glowing tile to continue.` : `${click} the glowing tile to continue.`;
     } else {
       text =
@@ -326,9 +349,10 @@ function nudgeTutorial(tile: number): void {
 }
 
 // ---------------------------------------------------------------- doing things
-function act(kind: "move" | "transfer", dir: Dir): void {
+function act(kind: Intent | "transfer", dir: Dir): void {
   if (session.won) return;
-  const type = kind === "move" ? "move" : session.state.carried === 0 ? "take" : "give";
+  // "transfer" is the classic one-warmth button: it takes with an empty stone and gives with a full one
+  const type: Intent = kind === "transfer" ? (session.state.carried === 0 ? "take" : "give") : kind;
   const tile = tileFor(dir);
   if (inTutorial()) {
     const w = tutorial!.step.wait;
@@ -339,12 +363,13 @@ function act(kind: "move" | "transfer", dir: Dir): void {
     const target = level.neighbors[session.state.player]![dir];
     // pushes and melts are both about the object standing on the target tile
     const thing = session.state.objects.find((o) => o.tile === target)?.type ?? "stove";
-    return refuse(tile, refusalText(reason, thing));
+    return refuse(tile, refusalText(reason, thing, input));
   }
-  if (kind === "move") session.move(dir);
+  if (type === "move") session.move(dir);
   else {
-    session.transfer(dir);
-    warmthFx(type as "take" | "give", tile);
+    if (type === "take") session.take(dir);
+    else session.give(dir);
+    warmthFx(type, tile);
   }
   notice = null;
   bubble = null;
@@ -467,44 +492,115 @@ function dirTo(tile: number): Dir | null {
   return d === undefined ? null : d;
 }
 
-// ---------------------------------------------------------------- tap and hold (touch)
+// ---------------------------------------------------------------- press, hold and drag
 const holdRing = document.createElement("div");
 holdRing.className = "holdring";
 holdRing.innerHTML = '<svg viewBox="0 0 60 60" width="60" height="60"><circle cx="30" cy="30" r="24"/><circle class="fg" cx="30" cy="30" r="24"/></svg>';
-holdRing.style.setProperty("--hold-ms", `${HOLD_MS}ms`);
 overlay.appendChild(holdRing);
-let press: { id: number; dir: Dir; gesture: HoldGesture; timer: number } | null = null;
+const dragPill = document.createElement("div");
+dragPill.className = "dragpill";
+overlay.appendChild(dragPill);
+interface Press {
+  id: number;
+  dir: Dir;
+  tile: number;
+  gesture: PressGesture;
+  t0: number;
+  mouse: boolean;
+  timers: number[];
+}
+let press: Press | null = null;
 
 function pressEnd(): void {
-  if (press) window.clearTimeout(press.timer);
+  if (press) for (const t of press.timers) window.clearTimeout(t);
   press = null;
   holdRing.classList.remove("run");
+  dragPill.classList.remove("show", "take", "give");
 }
 
-/** A finger went down on the board: a quick lift will walk or push, staying down takes or gives. */
-function pressStart(e: PointerEvent, tile: number): void {
+function runRing(ms: number, give: boolean): void {
+  holdRing.style.setProperty("--hold-ms", `${ms}ms`);
+  holdRing.classList.toggle("give", give);
+  holdRing.classList.remove("run");
+  void holdRing.offsetWidth; // restart the fill animation
+  holdRing.classList.add("run");
+}
+
+/** A press went down on a neighbouring tile. Touch: tap walks, hold takes, longer hold gives. Right mouse button: click takes, drag does either. */
+function pressStart(e: PointerEvent, tile: number, mouse: boolean): void {
   pressEnd();
   if (session.won || tile < 0) return;
   const dir = dirTo(tile);
   if (tile === session.state.player) return refuse(tile, SELF_TILE);
   if (dir === null) return refuse(tile, TOO_FAR);
-  const gesture = new HoldGesture();
+  const from = view.tileToClient(session.state.player);
+  const to = view.tileToClient(tile);
+  const len = Math.hypot(to.x - from.x, to.y - from.y) || 1;
+  const canTake = previewOne(level, session.state, dir, "take")?.kind === "take";
+  const canGive = previewOne(level, session.state, dir, "give")?.kind === "give";
+  const gesture = new PressGesture({
+    canTake,
+    canGive,
+    axis: { x: (to.x - from.x) / len, y: (to.y - from.y) / len },
+    fallback: session.state.carried > 0 ? "give" : "take",
+  });
   gesture.down(e.clientX, e.clientY);
-  const timer = window.setTimeout(() => {
-    if (!press || !press.gesture.fire()) return;
-    const d = press.dir;
-    pressEnd();
-    navigator.vibrate?.(12);
-    act("transfer", d);
-  }, HOLD_MS);
-  press = { id: e.pointerId, dir, gesture, timer };
+  const me: Press = { id: e.pointerId, dir, tile, gesture, t0: performance.now(), mouse, timers: [] };
+  press = me;
+  try {
+    canvas.setPointerCapture(e.pointerId);
+  } catch {
+    /* the press still works without capture */
+  }
+  if (mouse) return;
   const p = view.tileToClient(tile);
   holdRing.style.left = `${p.x}px`;
   holdRing.style.top = `${p.y}px`;
-  holdRing.classList.toggle("give", session.state.carried > 0);
+  runRing(HOLD_MS, !canTake && (canGive || session.state.carried > 0));
+  me.timers.push(
+    window.setTimeout(() => {
+      if (press !== me || gesture.dragging) return;
+      navigator.vibrate?.(12);
+      const auto = gesture.autoFire(HOLD_MS);
+      if (auto) {
+        pressEnd();
+        return act(auto, dir);
+      }
+      // both are possible: release now takes, keep holding to give
+      runRing(GIVE_MS - HOLD_MS, true);
+      dragPill.textContent = "Release to take · keep holding to give";
+      dragPill.className = "dragpill show take";
+      placePill(tile);
+    }, HOLD_MS),
+    window.setTimeout(() => {
+      if (press !== me || gesture.dragging || !(canTake && canGive)) return;
+      navigator.vibrate?.([12, 50, 12]);
+      holdRing.classList.remove("run");
+      holdRing.classList.add("give", "full");
+      dragPill.textContent = "Release to give";
+      dragPill.className = "dragpill show give";
+    }, GIVE_MS),
+  );
+}
+
+function placePill(tile: number): void {
+  const p = view.tileToClient(tile);
+  dragPill.style.left = `${Math.min(Math.max(p.x, 110), window.innerWidth - 110)}px`;
+  dragPill.style.top = `${p.y - 44}px`;
+}
+
+/** The finger or right button moved: once it is a drag, show which way it will go. */
+function pressMove(e: PointerEvent): void {
+  if (!press || e.pointerId !== press.id) return;
+  press.gesture.move(e.clientX, e.clientY);
+  if (!press.gesture.dragging) return;
+  for (const t of press.timers) window.clearTimeout(t);
+  press.timers = [];
   holdRing.classList.remove("run");
-  void holdRing.offsetWidth; // restart the fill animation
-  holdRing.classList.add("run");
+  const intent = press.gesture.dragIntent;
+  dragPill.textContent = intent === "take" ? "Release to take" : intent === "give" ? "Release to give" : "Toward you takes, away gives";
+  dragPill.className = `dragpill show ${intent ?? ""}`;
+  placePill(press.tile);
 }
 
 function bindCanvas(c: HTMLCanvasElement): void {
@@ -515,10 +611,12 @@ function bindCanvas(c: HTMLCanvasElement): void {
   });
   c.addEventListener("pointerleave", () => view.setHover(-1));
   c.addEventListener("pointerdown", (e) => {
-    setInput(e.pointerType === "mouse" ? "mouse" : touchInput());
+    const mouse = e.pointerType === "mouse";
+    setInput(mouse ? "mouse" : touchInput());
     const tile = view.pickTile(e.clientX, e.clientY);
-    if (input === "hold" && e.pointerType !== "mouse") return pressStart(e, tile);
-    const action = e.pointerType === "mouse" ? mouseAction(e.button) : pointerAction(e.button, mode);
+    if (!mouse && input === "hold") return pressStart(e, tile, false);
+    if (mouse && e.button === 2) return pressStart(e, tile, true);
+    const action = mouse ? mouseAction(e.button) : pointerAction(e.button, mode);
     if (!action) return;
     if (tile < 0) return;
     const dir = dirTo(tile);
@@ -526,19 +624,27 @@ function bindCanvas(c: HTMLCanvasElement): void {
     if (dir === null) return refuse(tile, TOO_FAR);
     act(action, dir);
   });
-  c.addEventListener("pointermove", (e) => {
-    if (press && e.pointerId === press.id && !press.gesture.move(e.clientX, e.clientY)) pressEnd();
-  });
+  c.addEventListener("pointermove", pressMove);
   const lift = (e: PointerEvent) => {
     if (!press || e.pointerId !== press.id) return;
     const was = press;
-    const result = was.gesture.up();
+    const result = was.gesture.up(was.mouse ? 0 : performance.now() - was.t0);
     pressEnd();
-    if (result === "tap") act("move", was.dir);
+    if (!result) return;
+    if (result.kind === "tap") act(was.mouse ? "take" : "move", was.dir);
+    else {
+      navigator.vibrate?.(12);
+      act(result.intent, was.dir);
+    }
   };
   c.addEventListener("pointerup", lift);
   c.addEventListener("pointercancel", () => pressEnd());
   c.addEventListener("contextmenu", (e) => e.preventDefault());
+  // a middle click would start the browser's autoscroll
+  c.addEventListener("mousedown", (e) => {
+    if (e.button === 1) e.preventDefault();
+  });
+  c.addEventListener("auxclick", (e) => e.preventDefault());
 }
 
 // ---------------------------------------------------------------- switching level
@@ -546,6 +652,9 @@ function bindCanvas(c: HTMLCanvasElement): void {
 function openLevel(i: number): void {
   index = i;
   level = LEVELS[i]!;
+  // ?test&capacity=2 lets the browser check exercise a bigger warmstone on the existing levels
+  const cap = Number(params.get("capacity"));
+  if (params.has("test") && cap >= 1 && cap <= 3) level = { ...level, capacity: cap };
   progress.lastLevel = i;
   showScreen("game");
   session = new Session(level);
@@ -584,6 +693,8 @@ function openLevel(i: number): void {
 
 $("mode-walk").addEventListener("click", () => setMode("walk"));
 $("mode-warmth").addEventListener("click", () => setMode("warmth"));
+$("mode-take").addEventListener("click", () => setMode("take"));
+$("mode-give").addEventListener("click", () => setMode("give"));
 $("undo").addEventListener("click", undo);
 $("restart").addEventListener("click", restart);
 $("win-undo").addEventListener("click", undo);

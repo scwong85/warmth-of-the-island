@@ -61,3 +61,6 @@ The existing levels 1 to 10 were solved with the stone set to capacity 2 and 3 (
 
 ## Still open
 - Is 0.35 s then 0.7 s the right pair of thresholds? They are constants to tune on a real phone.
+
+## Status: steps 3 and 4 built
+Gesture layer, strict mouse buttons (L walk, R take, M give, right-drag), Shift take / Alt give, hold stages, drag, classic Take/Give buttons, tutorial and refusal wording are in. Browser check covers a two-warmth stone via `?test&capacity=2`. Open: tune 350/700 ms on a real phone; confirm Alt+letter on Windows browsers. Step 5 (levels that need two warmth) not started.

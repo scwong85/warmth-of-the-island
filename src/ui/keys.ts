@@ -2,7 +2,8 @@ import type { Dir } from "../rules/hex.ts";
 
 export type Command =
   | { kind: "move"; dir: Dir }
-  | { kind: "transfer"; dir: Dir }
+  | { kind: "take"; dir: Dir }
+  | { kind: "give"; dir: Dir }
   | { kind: "undo" }
   | { kind: "restart" };
 
@@ -11,7 +12,7 @@ export type Command =
  *     Q E
  *    A   D
  *     Z C
- * Plain key = move, Shift + key = take/give warmth.
+ * Plain key = move, Shift + key = take warmth, Alt + key = give warmth.
  * Undo: U, Backspace or Ctrl/Cmd+Z. Restart: R.
  */
 const DIR_KEYS: Record<string, Dir> = {
@@ -26,6 +27,7 @@ const DIR_KEYS: Record<string, Dir> = {
 export function interpretKey(e: {
   code: string;
   shiftKey: boolean;
+  altKey: boolean;
   ctrlKey: boolean;
   metaKey: boolean;
 }): Command | null {
@@ -35,5 +37,5 @@ export function interpretKey(e: {
   if (e.code === "KeyR") return { kind: "restart" };
   const dir = DIR_KEYS[e.code];
   if (dir === undefined) return null;
-  return { kind: e.shiftKey ? "transfer" : "move", dir };
+  return { kind: e.altKey ? "give" : e.shiftKey ? "take" : "move", dir };
 }

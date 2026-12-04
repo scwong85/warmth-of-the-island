@@ -85,17 +85,17 @@ export const LEVEL1_TUTORIAL_MOUSE: TutorialStep[] = LEVEL1_TUTORIAL.filter((s) 
     case "Take warmth":
       return {
         ...s,
-        text: "You carry a warmstone. Right-click the glowing tile to take its warmth. A colder tile freezes into thick ice that can carry the stove.",
+        text: "You carry a warmstone. Right-click the glowing tile to take its warmth (or hold the right button and drag toward you). A colder tile freezes into thick ice that can carry the stove.",
       };
     case "Give warmth":
       return {
         ...s,
-        text: "Your stone is full. Right-click the glowing tile to give the warmth away. It melts into water. Warmth is only moved, never made.",
+        text: "Your stone is full. Middle-click the glowing tile to give the warmth away (or hold the right button and drag away from you). It melts into water. Warmth is only moved, never made.",
       };
     case "Your turn":
       return {
         ...s,
-        text: "Freeze the other two strait tiles the same way: right-click to take warmth from each, then to give it to the water. Left-click the stove to push it across. Undo is always there.",
+        text: "Freeze the other two strait tiles the same way: right-click to take warmth from each, middle-click to give it to the water. Left-click the stove to push it across. Undo is always there.",
       };
     default:
       return s;
@@ -158,17 +158,17 @@ export const LEVEL1_TUTORIAL_HOLD: TutorialStep[] = LEVEL1_TUTORIAL.filter((s) =
     case "Take warmth":
       return {
         ...s,
-        text: "You carry a warmstone. Press and hold the glowing tile until the ring fills to take its warmth. A colder tile freezes into thick ice that can carry the stove.",
+        text: "You carry a warmstone. Put a finger on the glowing tile and drag it toward you to take its warmth. (Holding the tile until the ring fills works too.) A colder tile freezes into thick ice that can carry the stove.",
       };
     case "Give warmth":
       return {
         ...s,
-        text: "Your stone is full. Press and hold the glowing tile to give the warmth away. It melts into water. Warmth is only moved, never made.",
+        text: "Your stone is full. Drag the glowing tile away from you to give the warmth away, or hold it until the ring fills. It melts into water. Warmth is only moved, never made.",
       };
     case "Your turn":
       return {
         ...s,
-        text: "Freeze the other two strait tiles the same way: hold a tile to take its warmth, hold another to give it to the water. Tap the stove to push it across. Undo is always there.",
+        text: "Freeze the other two strait tiles the same way: drag a tile toward you to take its warmth, drag another away to give it to the water. Tap the stove to push it across. Undo is always there.",
       };
     default:
       return s;

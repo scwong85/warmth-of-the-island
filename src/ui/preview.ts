@@ -21,26 +21,29 @@ export function lookName(level: Level, state: GameState, tile: number): string {
   return t <= -1 ? "thick ice" : t === 0 ? "thin ice" : "open water";
 }
 
+/** What one explicit action toward one neighbour would do, or null when there is no tile to act on. */
+export function previewOne(level: Level, state: GameState, dir: Dir, type: "move" | "take" | "give"): TilePreview | null {
+  const tile = level.neighbors[state.player]![dir]!;
+  if (tile < 0 || level.tileKinds[tile] === "rock") return null; // a boulder is obvious; a marker would only add noise
+  if (type !== "move" && level.tileKinds[tile] !== "water") return null; // land has no warmth to move
+  const next = step(level, state, { type, dir });
+  if (!next) return { dir, tile, kind: "blocked", reason: explainRefusal(level, state, { type, dir })! };
+  if (type === "move") return { dir, tile, kind: state.objects.some((o) => o.tile === tile) ? "push" : "walk" };
+  return { dir, tile, kind: type, effect: lookName(level, next, tile) };
+}
+
 /**
  * Preview of every neighbouring tile in the current mode. Land is skipped in Warmth
  * mode, because there is nothing to take or give there and a marker would only add noise.
+ * Mode "warmth" picks take or give by whether the stone is empty; "take" and "give" are explicit.
  */
 export function previewActions(level: Level, state: GameState, mode: Mode): TilePreview[] {
+  const type =
+    mode === "walk" ? "move" : mode === "warmth" ? (state.carried === 0 ? "take" : "give") : mode;
   const out: TilePreview[] = [];
   for (const dir of DIRS) {
-    const tile = level.neighbors[state.player]![dir]!;
-    if (tile < 0) continue;
-    const type = mode === "walk" ? "move" : state.carried === 0 ? "take" : "give";
-    if (level.tileKinds[tile] === "rock") continue; // a boulder is obvious; a marker would only add noise
-    if (mode === "warmth" && level.tileKinds[tile] !== "water") continue;
-    const next = step(level, state, { type, dir });
-    if (!next) {
-      out.push({ dir, tile, kind: "blocked", reason: explainRefusal(level, state, { type, dir })! });
-    } else if (type === "move") {
-      out.push({ dir, tile, kind: state.objects.some((o) => o.tile === tile) ? "push" : "walk" });
-    } else {
-      out.push({ dir, tile, kind: type, effect: lookName(level, next, tile) });
-    }
+    const p = previewOne(level, state, dir, type);
+    if (p) out.push(p);
   }
   return out;
 }
@@ -57,15 +60,25 @@ export function hintFor(level: Level, state: GameState, mode: Mode, input: Input
         ? "A load is next to you. Tap it to push it one tile."
         : "A load is next to you. In Walk mode, walk into it to push it one tile.";
   }
+  const multi = level.capacity > 1;
   if (input === "hold") {
+    if (multi) {
+      return `Your warmstone holds ${level.capacity} units (${state.carried} now). Tap to walk. Hold a tile to take warmth, keep holding until the ring turns orange to give it. Or drag toward you to take, away to give.`;
+    }
     return state.carried > 0
-      ? "Step 2 of 2: your warmstone is full. Press and hold another tile next to you to give it the warmth: it gets warmer and melts."
-      : "Tap to walk and push. To freeze ice: press and hold a tile next to you to take its warmth (step 1), then hold another tile to give it away (step 2).";
+      ? "Step 2 of 2: your warmstone is full. Hold another tile next to you, or drag it away from you, to give it the warmth: it gets warmer and melts."
+      : "Tap to walk and push. To freeze ice: hold a tile next to you (or drag it toward you) to take its warmth (step 1), then hold another tile (or drag it away) to give it away (step 2).";
   }
   if (input === "mouse") {
+    if (multi) {
+      return `Your warmstone holds ${level.capacity} units (${state.carried} now). Left-click walks, right-click takes warmth, middle-click gives it. Right-drag toward you takes, away gives.`;
+    }
     return state.carried > 0
-      ? "Step 2 of 2: your warmstone is full. Right-click another tile next to you to give it the warmth: it gets warmer and melts."
-      : "Left-click to walk and push. To freeze ice: right-click a tile next to you to take its warmth (step 1), then right-click another tile to give it away (step 2).";
+      ? "Step 2 of 2: your warmstone is full. Middle-click another tile next to you to give it the warmth: it gets warmer and melts."
+      : "Left-click to walk and push. To freeze ice: right-click a tile next to you to take its warmth (step 1), then middle-click another tile to give it away (step 2).";
+  }
+  if (multi) {
+    return `Your warmstone holds ${level.capacity} units (${state.carried} now). Press Take or Give, then tap a tile next to you.`;
   }
   if (state.carried > 0) {
     return mode === "warmth"

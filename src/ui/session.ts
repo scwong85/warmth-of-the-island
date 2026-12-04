@@ -28,7 +28,15 @@ export class Session {
     return this.apply("move", dir);
   }
 
-  /** Take warmth if the stone is empty, give it if full. */
+  take(dir: Dir): boolean {
+    return this.apply("take", dir);
+  }
+
+  give(dir: Dir): boolean {
+    return this.apply("give", dir);
+  }
+
+  /** Take warmth if the stone is empty, give it if full (for one-warmth stones and the tests). */
   transfer(dir: Dir): boolean {
     return this.apply(this.state.carried === 0 ? "take" : "give", dir);
   }

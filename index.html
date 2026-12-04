@@ -77,7 +77,26 @@
       body[data-input="touch"] #mouse-help { display: none; }
       .k { display: inline-block; font-style: normal; width: 20px; height: 20px; line-height: 20px; border-radius: 6px; background: var(--ink); color: #fff; font-weight: 800; font-size: 11px; text-align: center; }
       .k.R { background: var(--cold); }
+      .k.M { background: var(--warm); color: #3a2400; }
+      #mh-drag { font-size: 11px; opacity: .8; line-height: 1.25; }
+      #mode-take, #mode-give { display: none; }
+      body[data-cap="multi"] #mode-warmth { display: none; }
+      body[data-cap="multi"] #mode-take, body[data-cap="multi"] #mode-give { display: block; }
+      #mode #mode-take.active { background: var(--cold); color: #fff; }
+      #mode #mode-give.active { background: var(--warm); color: #3a2400; }
+      .dragpill { position: absolute; transform: translate(-50%, -50%); padding: 4px 10px; border-radius: 12px; background: #fff; color: var(--ink); font-size: 12px; font-weight: 700; box-shadow: 0 1px 6px rgba(0,0,0,.35); pointer-events: none; display: none; z-index: 5; white-space: nowrap; }
+      .dragpill.show { display: block; }
+      .dragpill.take { background: var(--cold); color: #fff; }
+      .dragpill.give { background: var(--warm); color: #3a2400; }
+      .holdring.full circle.fg { stroke-dashoffset: 0; }
       .k.word { width: auto; padding: 0 6px; }
+      .chip .k.word { width: auto; padding: 0 5px; }
+      @media (max-height: 520px) {
+        #mouse-help { padding: 6px 8px; gap: 5px; font-size: 11px; }
+        #mouse-help .mh span br { display: none; }
+        #mouse-help .mh span { display: flex; flex-direction: column; }
+        #mh-drag { display: none; }
+      }
       .holdring { position: absolute; width: 60px; height: 60px; transform: translate(-50%, -50%); pointer-events: none; display: none; z-index: 4; }
       .holdring.run { display: block; }
       .holdring circle { fill: rgba(255,255,255,.25); stroke: rgba(255,255,255,.7); stroke-width: 5; }
@@ -235,11 +254,15 @@
     <div id="controls">
       <div id="mouse-help" class="panel" aria-label="Mouse controls">
         <div class="mh"><i class="k L" id="mh-l-key">L</i><span><b id="mh-l-name">Left-click</b><br>walk or push</span></div>
-        <div class="mh"><i class="k R" id="mh-r-key">R</i><span><b id="mh-r-name">Right-click</b><br><span id="mh-right">Take warmth</span></span></div>
+        <div class="mh"><i class="k R" id="mh-r-key">R</i><span><b id="mh-r-name">Right-click</b><br>take warmth</span></div>
+        <div class="mh"><i class="k M" id="mh-m-key">M</i><span><b id="mh-m-name">Middle-click</b><br>give warmth</span></div>
+        <div id="mh-drag"></div>
       </div>
       <div id="mode" role="group" aria-label="What a tap does">
         <button id="mode-walk" class="seg active" type="button">Walk<small>move and push</small></button>
         <button id="mode-warmth" class="seg take" type="button">Warmth<small id="warmth-sub">take</small></button>
+        <button id="mode-take" class="seg" type="button">Take<small>from a tile</small></button>
+        <button id="mode-give" class="seg" type="button">Give<small>to a tile</small></button>
       </div>
       <button id="undo" type="button">Undo</button>
       <button id="restart" type="button">Restart</button>

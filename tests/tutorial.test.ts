@@ -138,7 +138,7 @@ describe("mouse tutorial", () => {
     expect(hintFor(level, level.initial, "walk", "mouse")).toMatch(/Left-click.*right-click/); // the stove cannot be pushed north, so general advice
     const full = new Session(level);
     full.transfer(1); // take from the strait: the stone is now full
-    expect(hintFor(level, full.state, "walk", "mouse")).toMatch(/Right-click another tile/);
+    expect(hintFor(level, full.state, "walk", "mouse")).toMatch(/Middle-click another tile/);
   });
 });
 
