@@ -11,6 +11,7 @@ const K = {
   best: (id: string) => `warmth.best.${id}`,
   seen: (id: string) => `warmth.tutorialSeen.${id}`,
   volume: "warmth.volume",
+  touch: "warmth.touchScheme",
 };
 
 /**
@@ -123,6 +124,15 @@ export class Progress {
   /** Show the tutorials again from the next time each level is opened. */
   resetTutorials(): void {
     for (const id of this.levelIds) this.erase(K.seen(id));
+  }
+
+  /** Touch controls: "hold" (tap walks, hold warms) or "buttons" (Walk/Warmth switch). */
+  get touchScheme(): "hold" | "buttons" {
+    return this.read(K.touch) === "buttons" ? "buttons" : "hold";
+  }
+
+  set touchScheme(v: "hold" | "buttons") {
+    this.write(K.touch, v);
   }
 
   /** Music volume 0..1. */

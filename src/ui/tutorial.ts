@@ -152,8 +152,31 @@ export const LEVEL8_INTRO: TutorialStep[] = [
   },
 ];
 
+/** Touch with tap and hold: no Warmth button, so a press and hold does the choosing. */
+export const LEVEL1_TUTORIAL_HOLD: TutorialStep[] = LEVEL1_TUTORIAL.filter((s) => s.wait.kind !== "mode").map((s) => {
+  switch (s.title) {
+    case "Take warmth":
+      return {
+        ...s,
+        text: "You carry a warmstone. Press and hold the glowing tile until the ring fills to take its warmth. A colder tile freezes into thick ice that can carry the stove.",
+      };
+    case "Give warmth":
+      return {
+        ...s,
+        text: "Your stone is full. Press and hold the glowing tile to give the warmth away. It melts into water. Warmth is only moved, never made.",
+      };
+    case "Your turn":
+      return {
+        ...s,
+        text: "Freeze the other two strait tiles the same way: hold a tile to take its warmth, hold another to give it to the water. Tap the stove to push it across. Undo is always there.",
+      };
+    default:
+      return s;
+  }
+});
+
 export function tutorialFor(levelId: string, input: Input = "touch"): TutorialStep[] | null {
-  if (levelId === "level1") return input === "mouse" ? LEVEL1_TUTORIAL_MOUSE : LEVEL1_TUTORIAL;
+  if (levelId === "level1") return input === "mouse" ? LEVEL1_TUTORIAL_MOUSE : input === "hold" ? LEVEL1_TUTORIAL_HOLD : LEVEL1_TUTORIAL;
   if (levelId === "level2") return LEVEL2_INTRO;
   if (levelId === "level3") return LEVEL3_INTRO;
   if (levelId === "level4") return LEVEL4_INTRO;

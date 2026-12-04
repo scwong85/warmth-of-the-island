@@ -73,10 +73,18 @@
       #mouse-help { padding: 8px 10px; display: flex; flex-direction: column; gap: 8px; font-size: 12px; line-height: 1.25; }
       .mh { display: flex; align-items: center; gap: 8px; }
       .mh .k { flex: none; }
-      body[data-input="mouse"] #mode { display: none; }
+      body[data-input="mouse"] #mode, body[data-input="hold"] #mode { display: none; }
       body[data-input="touch"] #mouse-help { display: none; }
       .k { display: inline-block; font-style: normal; width: 20px; height: 20px; line-height: 20px; border-radius: 6px; background: var(--ink); color: #fff; font-weight: 800; font-size: 11px; text-align: center; }
       .k.R { background: var(--cold); }
+      .k.word { width: auto; padding: 0 6px; }
+      .holdring { position: absolute; width: 60px; height: 60px; transform: translate(-50%, -50%); pointer-events: none; display: none; z-index: 4; }
+      .holdring.run { display: block; }
+      .holdring circle { fill: rgba(255,255,255,.25); stroke: rgba(255,255,255,.7); stroke-width: 5; }
+      .holdring circle.fg { fill: none; stroke: var(--cold); stroke-linecap: round; stroke-dasharray: 151; stroke-dashoffset: 151; transform: rotate(-90deg); transform-origin: 50% 50%; }
+      .holdring.give circle.fg { stroke: var(--warm); }
+      .holdring.run circle.fg { animation: holdfill var(--hold-ms, 350ms) linear forwards; }
+      @keyframes holdfill { to { stroke-dashoffset: 0; } }
       .chip .ln { display: flex; align-items: center; gap: 5px; white-space: nowrap; }
       .chip .ln + .ln { margin-top: 3px; }
       .chip .k { width: 16px; height: 16px; line-height: 16px; font-size: 10px; border-radius: 5px; }
@@ -160,6 +168,7 @@
       .lvl.current { border: 2px solid var(--warm); }
       .modal { position: fixed; inset: 0; display: none; align-items: center; justify-content: center; padding: 12px; z-index: 20; background: rgba(36, 50, 61, 0.45); }
       .modal.show { display: flex; }
+      .card.opt-card .row:last-child { position: sticky; bottom: 0; background: rgba(246, 241, 231, 0.97); padding-top: 6px; z-index: 1; }
       .opt-card { position: static; margin: 0; width: min(420px, 100%); max-height: calc(100dvh - 24px); }
       .opt { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 6px 0; }
       .opt[hidden] { display: none; }
@@ -225,8 +234,8 @@
 
     <div id="controls">
       <div id="mouse-help" class="panel" aria-label="Mouse controls">
-        <div class="mh"><i class="k L">L</i><span><b>Left-click</b><br>walk or push</span></div>
-        <div class="mh"><i class="k R">R</i><span><b>Right-click</b><br><span id="mh-right">Take warmth</span></span></div>
+        <div class="mh"><i class="k L" id="mh-l-key">L</i><span><b id="mh-l-name">Left-click</b><br>walk or push</span></div>
+        <div class="mh"><i class="k R" id="mh-r-key">R</i><span><b id="mh-r-name">Right-click</b><br><span id="mh-right">Take warmth</span></span></div>
       </div>
       <div id="mode" role="group" aria-label="What a tap does">
         <button id="mode-walk" class="seg active" type="button">Walk<small>move and push</small></button>
@@ -285,6 +294,7 @@
         <div class="opt"><span>Music</span><button id="opt-music" type="button" aria-pressed="true">On</button></div>
         <div class="opt"><span>Volume</span><input id="opt-volume" type="range" min="0" max="100" step="5" aria-label="Music volume" /></div>
         <div class="opt"><span>Tutorials</span><button id="opt-tutorials" type="button">Show again</button></div>
+        <div class="opt" id="opt-touch-row"><span>Touch controls</span><button id="opt-touch" type="button">Tap + hold</button></div>
         <div class="opt" id="opt-install-row" hidden><span>App</span><button id="opt-install" type="button">Install</button></div>
         <div class="opt"><span>Progress</span><button id="opt-reset" type="button">Erase</button></div>
         <p class="fine"><b>Mouse:</b> left-click walks and pushes, right-click takes and gives warmth.<br /><b>Touch:</b> use the Walk and Warmth buttons, then tap a tile.<br /><b>Keys:</b> Q E A D Z C move, Shift + key warmth, U undo, R restart, Esc menu.<span class="install-tip"><br /><b>Install:</b> browser install option, or on iPhone/iPad Share → Add to Home Screen.</span></p>

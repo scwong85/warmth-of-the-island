@@ -24,8 +24,10 @@ function solution(file = "levels/level1.json") {
   return out.trim().split("\n").pop().split(" ").map((s) => s.split(":"));
 }
 
-async function open(browser, contextOptions, label, url = PAGE_URL) {
+async function open(browser, contextOptions, label, url = PAGE_URL, classic = false) {
   const context = await browser.newContext(contextOptions);
+  // phones default to tap + hold; the classic Walk/Warmth buttons are an option, which one flow below checks
+  if (classic) await context.addInitScript(() => localStorage.setItem("warmth.touchScheme", "buttons"));
   const page = await context.newPage();
   page.on("console", (m) => { if (m.type() === "error") problems.push(`${label} console: ${m.text()}`); });
   page.on("response", (r) => { if (r.status() >= 400) problems.push(`${label} HTTP ${r.status()}: ${r.url()}`); });
@@ -193,7 +195,7 @@ async function desktop(browser, steps, steps2) {
 
 async function phone(browser, deviceName, steps, steps2, shot) {
   const label = deviceName;
-  const { context, page } = await open(browser, { ...devices[deviceName] }, label);
+  const { context, page } = await open(browser, { ...devices[deviceName] }, label, PAGE_URL, true);
   const vp = page.viewportSize();
   check(vp.width > vp.height, `${label}: should be landscape`);
   check(!(await page.isVisible("#rotate")), `${label}: rotate prompt must be hidden in landscape`);
@@ -272,6 +274,57 @@ async function phone(browser, deviceName, steps, steps2, shot) {
 }
 
 /** Title screen, level menu and options on a phone: loading bar, big buttons, everything inside the screen. */
+/** Tap and hold on a phone: real touch events, no Walk/Warmth buttons. */
+async function holdPhone(browser, steps) {
+  const label = "iPhone 13 landscape (tap + hold)";
+  const { context, page } = await open(browser, { ...devices["iPhone 13 landscape"] }, label);
+  const client = await context.newCDPSession(page);
+  const touch = async (p, ms) => {
+    await client.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x: p.x, y: p.y }] });
+    await page.waitForTimeout(ms);
+    await client.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+    await page.waitForTimeout(120);
+  };
+  check(!(await page.isVisible("#mode")), `${label}: no Walk/Warmth switch with tap + hold`);
+  check(await page.isVisible("#mouse-help"), `${label}: the tap/hold help should show`);
+  check((await page.textContent("#mh-r-key")) === "hold", `${label}: help should name the hold gesture`);
+  check((await page.textContent("#coach-title")) === "This is you", `${label}: tutorial should start`);
+  const at = (d) => page.evaluate((x) => window.__game.neighbor(x), d);
+  for (let i = 0; i < 3; i++) { await page.tap("#coach-next"); await page.waitForTimeout(60); }
+  check((await page.textContent("#coach-title")) === "Walk", `${label}: tutorial should reach Walk (no mode step)`);
+  await touch(await at(0), 60); // a tap walks
+  check((await movesOf(page)) === 1, `${label}: a tap should walk`);
+  check((await page.textContent("#coach-title")) === "Take warmth", `${label}: next step should be Take warmth`);
+  await touch(await at(2), 60); // a tap is not a take
+  check((await movesOf(page)) === 1, `${label}: a quick tap must not take warmth`);
+  await page.waitForTimeout(300);
+  const p = await at(2);
+  await client.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x: p.x, y: p.y }] });
+  await page.waitForTimeout(150);
+  check(await page.isVisible(".holdring.run"), `${label}: the ring should fill while holding`);
+  await page.screenshot({ path: path.join(OUT, "m3-hold-ring.png") });
+  await page.waitForTimeout(450);
+  await client.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+  await page.waitForTimeout(150);
+  check((await movesOf(page)) === 2, `${label}: holding should take warmth`);
+  check(!(await page.isVisible(".holdring.run")), `${label}: the ring should go away after the hold fires`);
+  await touch(await at(4), 600); // hold: give
+  check((await movesOf(page)) === 3, `${label}: holding should give warmth`);
+  await page.tap("#coach-next");
+  await page.tap("#restart");
+  // the whole level with taps and holds, no switching
+  for (let i = 0; i < steps.length; i++) {
+    const [type, dir] = steps[i];
+    await touch(await at(Number(dir)), type === "move" ? 60 : 520);
+    check((await movesOf(page)) === i + 1, `${label}: step ${i + 1} (${type}:${dir}) was not accepted`);
+    if (problems.length > 20) break;
+  }
+  await page.waitForTimeout(1000);
+  check(await page.isVisible("#win"), `${label}: the win panel should show after taps and holds`);
+  await page.screenshot({ path: path.join(OUT, "m3-hold-win.png") });
+  await context.close();
+}
+
 async function screens(browser) {
   const label = "screens";
   const context = await browser.newContext({ ...devices["iPhone 13 landscape"] });
@@ -357,6 +410,7 @@ async function main() {
     await desktop(browser, steps, steps2);
     await phone(browser, "iPhone 13 landscape", steps, steps2, "phone");
     await phone(browser, "Pixel 7 landscape", steps, steps2, "pixel");
+    await holdPhone(browser, steps);
     await screens(browser);
     await portrait(browser);
   } finally {

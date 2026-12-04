@@ -61,6 +61,16 @@ describe("Progress", () => {
     expect(updated.isUnlocked(4)).toBe(false);
   });
 
+  it("remembers the touch control scheme, defaulting to tap and hold", () => {
+    const store = memoryStore();
+    const p = new Progress(store, ids);
+    expect(p.touchScheme).toBe("hold");
+    p.touchScheme = "buttons";
+    expect(new Progress(store, ids).touchScheme).toBe("buttons");
+    store.setItem("warmth.touchScheme", "nonsense");
+    expect(new Progress(store, ids).touchScheme).toBe("hold");
+  });
+
   it("never unlocks past the last level and ignores nonsense in storage", () => {
     const store = memoryStore();
     store.setItem("warmth.unlocked", "99");

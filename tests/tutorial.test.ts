@@ -4,7 +4,7 @@ import { loadLevel, solve, type LevelDef } from "../src/rules/index.ts";
 import { REFUSAL_TEXT } from "../src/ui/messages.ts";
 import { hintFor, previewActions } from "../src/ui/preview.ts";
 import { Session } from "../src/ui/session.ts";
-import { LEVEL1_TUTORIAL, LEVEL1_TUTORIAL_MOUSE, LEVEL2_INTRO, LEVEL3_INTRO, LEVEL4_INTRO, LEVEL7_INTRO, LEVEL8_INTRO, Tutorial, tutorialFor } from "../src/ui/tutorial.ts";
+import { LEVEL1_TUTORIAL, LEVEL1_TUTORIAL_HOLD, LEVEL1_TUTORIAL_MOUSE, LEVEL2_INTRO, LEVEL3_INTRO, LEVEL4_INTRO, LEVEL7_INTRO, LEVEL8_INTRO, Tutorial, tutorialFor } from "../src/ui/tutorial.ts";
 
 const level = loadLevel(level1Def as LevelDef);
 
@@ -139,5 +139,34 @@ describe("mouse tutorial", () => {
     const full = new Session(level);
     full.transfer(1); // take from the strait: the stone is now full
     expect(hintFor(level, full.state, "walk", "mouse")).toMatch(/Right-click another tile/);
+  });
+});
+
+describe("tap and hold tutorial", () => {
+  it("has no Warmth button step, and teaches holding", () => {
+    expect(LEVEL1_TUTORIAL_HOLD.some((s) => s.wait.kind === "mode")).toBe(false);
+    expect(LEVEL1_TUTORIAL_HOLD.some((s) => /hold/i.test(s.text))).toBe(true);
+    expect(tutorialFor("level1", "hold")).toBe(LEVEL1_TUTORIAL_HOLD);
+  });
+
+  it("can be played to the end and leaves the level winnable", () => {
+    const session = new Session(level);
+    const t = new Tutorial(LEVEL1_TUTORIAL_HOLD);
+    let guard = 0;
+    while (!t.done && guard++ < 50) {
+      const w = t.step.wait;
+      if (w.kind === "ack") t.onNext();
+      else if (w.kind === "action") {
+        expect(w.type === "move" ? session.move(w.dir) : session.transfer(w.dir)).toBe(true);
+        expect(t.onAction(w.type, w.dir)).toBe(true);
+      }
+    }
+    expect(t.done).toBe(true);
+    expect(solve(level, 2_000_000, session.state).solution).not.toBeNull();
+  });
+
+  it("has hints for the hold scheme", () => {
+    const s = new Session(level);
+    expect(hintFor(level, s.state, "walk", "hold")).toMatch(/hold/i);
   });
 });

@@ -53,7 +53,14 @@ export function hintFor(level: Level, state: GameState, mode: Mode, input: Input
   if (previewActions(level, state, "walk").some((p) => p.kind === "push")) {
     return input === "mouse"
       ? "A load is next to you. Left-click it to push it one tile."
-      : "A load is next to you. In Walk mode, walk into it to push it one tile.";
+      : input === "hold"
+        ? "A load is next to you. Tap it to push it one tile."
+        : "A load is next to you. In Walk mode, walk into it to push it one tile.";
+  }
+  if (input === "hold") {
+    return state.carried === 1
+      ? "Step 2 of 2: your warmstone is full. Press and hold another tile next to you to give it the warmth: it gets warmer and melts."
+      : "Tap to walk and push. To freeze ice: press and hold a tile next to you to take its warmth (step 1), then hold another tile to give it away (step 2).";
   }
   if (input === "mouse") {
     return state.carried === 1

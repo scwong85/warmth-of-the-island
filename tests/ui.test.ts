@@ -96,7 +96,7 @@ describe("interpretKey", () => {
   });
 });
 
-import { mouseAction, pointerAction, toggleMode } from "../src/ui/pointer.ts";
+import { HoldGesture, HOLD_SLOP_PX, mouseAction, pointerAction, toggleMode } from "../src/ui/pointer.ts";
 
 describe("pointerAction", () => {
   it("left click or tap follows the mode", () => {
@@ -121,5 +121,40 @@ describe("mouseAction", () => {
     expect(mouseAction(0)).toBe("move");
     expect(mouseAction(2)).toBe("transfer");
     expect(mouseAction(1)).toBeNull();
+  });
+});
+
+describe("HoldGesture (tap and hold on touch)", () => {
+  it("a quick lift is a tap and never fires", () => {
+    const g = new HoldGesture();
+    g.down(100, 100);
+    expect(g.up()).toBe("tap");
+    expect(g.fire()).toBe(false); // the timer firing after the lift does nothing
+  });
+
+  it("staying down fires once as a hold, and lifting afterwards is not a tap", () => {
+    const g = new HoldGesture();
+    g.down(100, 100);
+    expect(g.fire()).toBe(true);
+    expect(g.fire()).toBe(false);
+    expect(g.up()).toBeNull();
+  });
+
+  it("small drift is fine, a big drift cancels both the tap and the hold", () => {
+    const g = new HoldGesture();
+    g.down(100, 100);
+    expect(g.move(100 + HOLD_SLOP_PX - 1, 100)).toBe(true);
+    expect(g.move(100 + HOLD_SLOP_PX + 20, 100)).toBe(false);
+    expect(g.fire()).toBe(false);
+    expect(g.up()).toBeNull();
+  });
+
+  it("can be reused for the next press", () => {
+    const g = new HoldGesture();
+    g.down(0, 0);
+    g.cancel();
+    expect(g.pressing).toBe(false);
+    g.down(5, 5);
+    expect(g.up()).toBe("tap");
   });
 });
