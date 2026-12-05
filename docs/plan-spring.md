@@ -1,0 +1,218 @@
+# Spring chapter plan (30 levels)
+
+Status: proposal, not built. Follows the winter redesign (docs/plan-winter-redesign.md). Build one milestone at a time and stop for approval after each.
+
+## Goals
+- 30 levels after winter, harder overall: higher par, fewer shortest plans, more dead first moves.
+- Spring theme: the thaw, meltwater, rivers, driftwood, mud, first green, seal pups. Seasons only turn forward (design.md).
+- Keep every rule from winter: pure deterministic `step`, conserved warmth, A* over macro moves solves every level, every level has a solver test, touch stays tap (walk, push) and drag (take, give).
+- Each new idea is taught once, used, then combined. Winter ideas come back as recaps inside combinations, not as reruns.
+
+## Constraints that shape the mechanics
+These come from src/rules/ and the solver, and decide what we can build.
+
+| Constraint | Where | What it means for spring |
+|---|---|---|
+| A* node = state after a push, take or give; walking never makes a node | `macroEdges`, `walkDistances` in solver.ts | Nothing may change while the keeper only walks. Anything that ticks per step (currents every turn, animals that wander, ice that cracks when walked on) breaks the solver and is rejected. Changes may only happen as the result of push, take or give. |
+| State = keeper, carried, offsets, object tiles | `stateKey` | Prefer mechanics stored in tile offsets or object positions: they add no new state fields. A new field (timer, facing, counter) multiplies the state space. |
+| Warmth conserved: offsets + carried = 0 | `totalWarmth`, `loadLevel` | New warm or cold tiles hold their warmth as an offset, like hearths and deep ponds. |
+| State count grows per changing tile: 3 per shallow tile, 7 per deep pond | levels.md | Budget per level: at most about 10 warmth tiles and 3 movable objects, so analyze stays under the 2M node cap. |
+| Heuristic is hex distance, or goals-left on slide levels | `heuristic` | Anything that moves an object more than one tile per action (drift) needs the goals-left heuristic to stay admissible. |
+| Touch is tap and drag; no hold timing | CLAUDE.md UI rules | New tiles must be used with the existing intents: walk/push, take, give. No new gesture. |
+| `isStable` refuses actions that leave something unsupported | game.ts | Reuse it: "you cannot thaw while the stove stands on ice", "you cannot freeze the seal in". Every refusal needs a message. |
+
+## Research: what good puzzle games teach us
+
+| Game | Idea | What we take |
+|---|---|---|
+| A Monster's Expedition | Logs roll until they hit an obstacle or fall into water; a log in water becomes a bridge; two logs make a raft ([Wikipedia](https://en.wikipedia.org/wiki/A_Monster%27s_Expedition), [Edge via PressReader](https://www.pressreader.com/australia/edge/20200521/283016876892016)). Very few components, each reused many ways ([Game Developer](https://www.gamedeveloper.com/game-platforms/the-relaxing-open-world-puzzle-design-of-i-a-monster-s-expedition-i-)). | Driftwood log that becomes a bridge in open water. Keep the component count low. |
+| Stephen's Sausage Roll, Bonfire Peaks | Irreversible state (cooked, burned) and tight boards where every tile is a bottleneck ([PC Gamer](https://pcgamer.com/bonfire-peaks-review), [MIT thesis on SSR hardness](https://dspace.mit.edu/handle/1721.1/156825)). | One-way changes: thaw stone and seeds. Small boards, every tile used. |
+| Baba Is You | Properties like SHIFT (moves what stands on it) and STOP; flipping one rule changes the board. | River current (SHIFT on water). Snowbank: cold is the wall, an inversion of winter where cold is the road. |
+| Chip's Challenge | Force floors carry you; traps hold a block until released. | Current carries floating things. Soft mud holds a load until frozen. |
+| Toki Tori | Tools that place a bridge or a block where you need it. | Seed: place your own stopper, at a warmth cost. |
+| Pokemon ice caves, winter slide levels | Slide until stopped; the stopper is the puzzle. | Spring adds ways to make your own stoppers (shrub, snowbank, mud, frozen river tile). |
+| Monument Valley | One switch transforms the whole scene. | Thaw stone: one action changes every water tile at once. Readable because it happens once. |
+| Snakebird, Cosmic Express | Hard because few plans exist and many first moves are dead. | Difficulty targets: plan count and dead first moves, measured by `analyze` and `firstMoves`. |
+| Patrick's Parabox, Hexcells, Islands of Insight | Recursion; deduction on a hex grid; open-world logic grids. | Not taken: they do not fit pushing and warmth. Hexcells confirms hex boards read well when tile states are few and distinct. |
+
+## Chosen mechanics (8)
+
+### 1. Thaw stone (seasons turn)
+- Tile `thaw`: solid ground, starts cold at offset -1 (or -2 for an expensive thaw). Give warmth like a hearth; it cannot be taken back. At offset 0 spring has come: the season base becomes 1 for the rest of the level.
+- Base 1 means every water tile is one warmer: thick ice becomes thin, thin becomes open. Shallow tiles (-1..1) can no longer be thick ice, so after the thaw only a deep pond at -2 or colder, land, or mud carries the stove.
+- Conservation: unchanged. The invariant is still offsets + carried = 0; the sun's warmth is the base, not an offset (as design.md already defines seasons).
+- Refused if the result would sink the keeper or a load (`isStable`). So you must stand on land or thick ice, and the stove must be off shallow ice first. Message: "The thaw would sink the stove. Move it to land first."
+- Puzzles: do everything that needs ice first, then thaw for open water (logs, seals) or to melt every snowbank at once. Thaw too early is a dead first move.
+- Interactions: snowbanks all melt; mud goes soft; frozen river tiles start flowing (drift runs after the thaw); hearths and seeds are unaffected (they read their own offset).
+- Cost: rules small (base comes from the thaw tile's offset, no new state). Solver: none. Art: carved sun stone, two states. UI: one big board-wide animation, intro card. Tutorial: one guided step.
+- Risk: after the thaw the stove has few places to go, so post-thaw stove levels need deep ponds. Keep one thaw stone per level.
+
+### 2. Snowbank (cold blocks)
+- Tile `snowbank`: a water-like tile, offset -1..1. At temperature -1 or colder it is a drift of snow and blocks like a boulder. At 0 it is slush (thin ice rules). At 1 or warmer it is meltwater (open water).
+- The inversion of winter: here cold is the wall. Taking from slush rebuilds the wall.
+- Puzzles: open a way by giving; close it behind a slide so the stove stops ("build a stopper"); a bank is also a warmth sink and supply.
+- Interactions: the thaw melts every bank at once; a bank stops slides and drift; a bank next to a plate can lock a load in place.
+- Cost: rules small (one case in `supports`, slide and drift stop at it). Solver: 3 states per bank, like water. Art: snow mound tile with three looks. Refusals: "Snow blocks the way. Give it warmth to melt it."
+- Risk: players may read the mound as land. Use a tall, soft white shape with no ice shine.
+
+### 3. Rotten ice (minor variant)
+- Tile `rotten`: water whose offset runs 0..1. It is never thick: thin ice or open water.
+- Puzzles: the crate and the keeper may cross, the stove may not; it can give only one warmth. Cheap way to route the stove.
+- Cost: almost none (a per-tile minimum offset). Art: grey, cracked ice. Refusal: "Rotten ice can't freeze thick."
+
+### 4. Driftwood log (floating bridge)
+- Object `log`, light like a crate on land, plates and ice (temperature 0 or colder).
+- Pushed onto open water, a log floats there instead of being refused. A floating log is a bridge: the keeper may walk onto it and stand on it (the one case where the keeper and an object share a tile). Walking into a floating log boards it; a floating log is never pushed.
+- Freeze the water under a floating log (take, temperature 0 or colder) and it is frozen in: an ordinary light load on ice, pushable again once the keeper steps off. Give warmth under a log on ice and it floats again (unlike a crate, which is refused).
+- The stove and crates never go onto a log.
+- Puzzles: bridge a channel you must keep open for later; freeze, move and re-melt a log to reuse it; a log as a stopper for drift.
+- Cost: rules medium (`isStable` and `walkDistances` allow the keeper on a floating log; push refused into a floating log). Solver: one more object, no new fields. Art: log, floating bob animation. Tutorial: intro card plus a guided "step onto the log".
+- Risk: sharing a tile touches the renderer and session code. Test it like the gate rules.
+
+### 5. River current
+- Tile `river` with a fixed direction: a water tile (offset -1..1). While open (temperature 1 or more) it flows; frozen it is ordinary ice.
+- After every push, take or give (never after a plain walk), floating things (logs, seal pups) on open river tiles drift: each moves downstream, one tile at a time, while the next tile exists, is free of objects and is open water. Objects settle in id order, repeated until nothing moves. If the keeper stands on a drifting log, he rides along.
+- The keeper never blocks drift and is never moved by water alone, so walking changes nothing and macro moves stay valid. `loadLevel` rejects river loops so drift always ends.
+- Puzzles: freeze one tile downstream to choose where a log stops; melt an ice dam ahead of your own log and ride; the thaw starts every frozen river at once, so line logs up before it.
+- Interactions: a shrub, snowbank, rock or frozen tile is a stopper; a log is a stopper for the next log; seal pups drift too.
+- Cost: rules medium (a `settle` pass in `step`). Solver: no new state; switch to the goals-left heuristic when a level has rivers. Art: river tile with a readable arrow ripple (direction must read at phone size). UI: drift animation after the action. Tutorial: intro card.
+- Risk: readability of long drifts; keep rivers short (3 to 5 tiles) and show the path on hover/press.
+
+### 6. Seed (sprouting plants)
+- Tile `seed`: ground that starts cold at offset -1 (or -2). Give warmth; at offset 0 it sprouts into a shrub, which blocks like a boulder for the rest of the level. It cannot give warmth back.
+- Before it sprouts, it is land (walk on it, push loads over it). Giving is refused while anything stands on it: "Something is in the way of the sprout."
+- Puzzles: place your own stopper for a slide or drift, at a warmth cost; a wrong sprout walls off a route forever (dead first moves come naturally).
+- Cost: rules small (like a hearth, `supports` reads the offset). Solver: no new state. Art: bud and shrub (birch sapling). Tutorial: intro card.
+- Risk: one-way walls make dead ends; undo covers it.
+
+### 7. Soft mud
+- Tile `mud`: offset -1..0. Frozen (temperature -1 or colder) it is hard ground. Soft (0 or warmer) it carries everything, stove included, but a load that enters soft mud is stuck: it cannot be pushed until the mud is frozen again. Slides and drift end on mud.
+- The keeper walks on mud in both states.
+- Puzzles: the stove may cross a soft spot only by sinking in, freezing it, and pushing out (costs a warmth round trip); mud as a brake at the end of a slide lane; a load stuck on purpose next to a plate.
+- Interactions: the thaw makes all mud soft (base 1), which can trap loads; mud is a small warmth bank (one unit).
+- Cost: rules small (push refused out of soft mud). Solver: 2 states per mud tile. Art: two textures. Refusal: "The stove is stuck in soft mud. Freeze the mud to free it."
+
+### 8. Seal pup (a load that needs water)
+- Object `seal`: floats in open water only (temperature 1 or more), never on ice or land. Push it from an adjacent tile (land, ice or a floating log). Pushing it onto ice or land is refused. Freezing the water under it is refused ("You'd freeze the pup in").
+- Goals for a seal may sit on water (an exception to the goal rule, only for seals): the pup's ring is next to its mother.
+- Puzzles: the inverse of the stove. The pup needs a melted channel; the keeper needs a frozen path beside it to push from. Both come from the same budget.
+- Interactions: drifts in rivers; a log can be both the keeper's footing and the pup's stopper; after the thaw open water is everywhere, so seal levels pair well with the thaw.
+- Cost: rules small to medium (new support rule, goal check). Solver: one more object. Art: seal pup and mother (scenery). Tutorial: intro card.
+- Risk: pushing from a floating log means the keeper and the log are in the water too; test the combination.
+
+## Rejected ideas
+
+| Idea | Why not |
+|---|---|
+| Currents that move things every turn | Walking would change state, so macro moves break and the solver needs every walk step as a node. Also a hidden timer in the state. Drift on actions only (mechanic 5) keeps the theme. |
+| Animals that wander on their own | Same problem, plus readability. The seal pup only moves when pushed or drifting. |
+| Rain or floods on a timer | Needs a turn counter in the state (multiplies it by the turn count) and feels real-time. |
+| Spreading floods (water fills neighbours) | Changes many tiles per action, hard to read and to conserve. |
+| Ice that cracks when walked on | Changes state during a walk; breaks macro moves. |
+| Rowing boats | A new move type that moves the keeper and an object; summer owns boats (design.md). The log ride gives a taste. |
+| Linked pools that level out | Deterministic, but several tiles change per action and players can't predict it on a phone. |
+| Random weather, melting by time | Breaks determinism and the solver. |
+| Wind | Autumn's mechanic (design.md). |
+| Press and hold controls | Dropped in winter for timing errors (CLAUDE.md). |
+
+## Rules summary for implementers
+- `TileKind` adds `thaw`, `snowbank`, `rotten`, `river` (plus a `dir`), `seed`, `mud`. `ObjectType` adds `log`, `seal`. `Season` adds `spring`; base is 0 until a thaw tile is at offset 0 or more, then 1. Optional `LevelDef.thawed: true` starts a level after the thaw.
+- Offset ranges: thaw -2..0, seed -2..0, snowbank -1..1, rotten 0..1, river -1..1, mud -1..0. `loadLevel` checks each.
+- `step` order: apply the action, then `settle` (drift), then `isStable`. `slideEnd` stops at snowbank walls, shrubs and mud.
+- `explainRefusal` codes to add: `thaw_sinks`, `snow_wall`, `rotten_thick`, `log_floating`, `seed_blocked`, `mud_stuck`, `seal_land`, `seal_freeze`, `thaw_lit`.
+- Solver: `walkDistances` and `walkPath` allow floating logs; heuristic = goals-left when the level has rivers or slides; state key unchanged.
+- Tests: conservation on random play with every new tile; BFS cross-check on small boards per mechanic; drift always ends; refusal agrees with `step`.
+
+## Arc structure
+
+| Act | Slots | Stone | Teaches | Recaps from winter |
+|---|---|---|---|---|
+| 1 Breakup | 1-8 | 1 | snowbank, thaw stone, rotten ice | stove, crate, slide, plate and gate, hearth |
+| 2 Driftwood | 9-15 | 2 | log, river current, riding | stone of two, gate |
+| 3 Meadow | 16-21 | 2 | seed, mud | slide, hearth, plate |
+| 4 Seal Bay | 22-26 | 2-3 | seal pup | deep pond, stone of three |
+| 5 Finale | 27-30 | 2-3 | combinations only | everything |
+
+Stone size starts back at 1: a tight budget makes the new tiles hard, and each bigger stone comes with a new warmth sink (seeds, mud, deep pond) that keeps it tight.
+
+## Level by level
+
+Par and plan targets are for the shortest solution from `npm run analyze`; two-load levels count plans after merging orders that only swap independent moves.
+
+| Slot | Working name | Mechanics | Stone | The idea to find | Target par | Max plans | Intro |
+|---|---|---|---|---|---|---|---|
+| 1 | Snowbanks | snowbank, stove | 1 | Cold is the wall: melt the bank with warmth taken from the strait you need frozen anyway. | 14-18 | any | Guided tutorial |
+| 2 | The Thaw Stone | thaw, snowbank | 1 | Three banks, one warmth: get the stove across first, then light the thaw to melt them all. Thawing first is dead. | 20-24 | 10 | Intro card |
+| 3 | Rotten Ice | rotten, crate, stove | 1 | Rotten ice never holds the stove: the crate takes the short way, the stove the long one. | 20-25 | 10 | Short card |
+| 4 | Before the Thaw | thaw, rotten, crate, stove | 1 | Two loads, one thaw: place the stove, then thaw so the crate's banks melt, but not before the crate is on its last solid tile. | 26-30 | 8 | none |
+| 5 | Wall of Snow | snowbank, slide | 1 | Freeze slush back into a bank to stop a sliding stove. | 26-32 | 6 | none |
+| 6 | Banks and Gates | snowbank, plate, gate | 1 | A bank refrozen behind the crate keeps it on the plate path; the order of melting decides everything. | 30-34 | 6 | none |
+| 7 | Spring Fire | thaw, hearth, gate | 1 | The hearth and the thaw want the same warmth; light the hearth while ice still holds you, then thaw. | 32-36 | 5 | none |
+| 8 | Breakup | thaw, snowbank, rotten, slide, gate | 1 | Act peak: an exact order of melt, slide, refreeze, thaw. | 36-42 | 4 | none |
+| 9 | Driftwood | log | 2 | Push the log into open water and walk across it. | 16-20 | any | Intro card + guided step |
+| 10 | Frozen In | log | 2 | Freeze under the log to free it, move it, melt again to set it as a bridge elsewhere. | 24-28 | 8 | none |
+| 11 | The River | river, log | 2 | The log drifts until stopped; freeze one tile downstream to choose where it lands. | 22-26 | 8 | Intro card |
+| 12 | Ice Dam | river, log (ride) | 2 | Stand on the log, melt the ice dam ahead, ride to the far shore. | 26-32 | 6 | Short card |
+| 13 | Two Rafts | log x2, river, crate | 2 | The first log is the stopper for the second; the crate crosses on thin ice beside them. | 30-36 | 5 | none |
+| 14 | Thaw the River | river, thaw, log, stove | 2 | Stove across first; line up the logs on frozen river; the thaw starts the whole river at once. | 34-40 | 4 | none |
+| 15 | Logjam | log, river, snowbank, plate, gate | 2 | Act peak: a log jam made on purpose holds the crate's path open. | 40-46 | 3 | none |
+| 16 | First Green | seed, slide | 2 | Grow a shrub where the stove must stop. | 18-22 | 8 | Intro card |
+| 17 | Hedge Row | seed, river, log | 2 | Grow the stopper for a drifting log; the wrong sprout walls the river forever. | 26-30 | 6 | none |
+| 18 | Spring Mud | mud, stove | 2 | The stove may enter soft mud but must be frozen out; plan the round trip. | 22-26 | 6 | Intro card |
+| 19 | Mud Brake | mud, slide, crate | 2 | Soft mud at the end of a slide lane is a brake; freeze it again to send the load on. | 30-34 | 5 | none |
+| 20 | Seeds and Fire | seed, mud, hearth, gate | 2 | Warmth split three ways: the fire, the stopper, the soft spot. | 34-40 | 4 | none |
+| 21 | Meadow | seed, mud, slide, log | 2 | Act peak: build two stoppers and one bridge with four warmth. | 42-48 | 3 | none |
+| 22 | Seal Pup | seal | 2 | Melt the pup's channel but keep a frozen path beside it to push from. | 20-24 | 8 | Intro card |
+| 23 | Against the Stream | seal, river | 2 | The river pushes the pup the wrong way: freeze the river ahead to stop it, then push. | 30-34 | 5 | none |
+| 24 | Deep Thaw | deep pond, thaw, stove | 3 | After the thaw only a deep pond at -2 or colder holds the stove: bank the cold there first. | 32-38 | 4 | Short recap card |
+| 25 | Mother Seal | seal, log, river | 3 | The pup and the raft share one channel; the log is your footing and the pup's stopper. | 38-44 | 3 | none |
+| 26 | Flood Plain | seal, mud, snowbank, thaw | 3 | Act peak: thaw at the one moment the stove is safe and the pup's banks all melt together. | 44-50 | 3 | none |
+| 27 | The Breakup | thaw, log, river, snowbank, rotten, stove | 2 | Finale 1: stove home on a tight stone of two before the river runs. | 48-54 | 3 | none |
+| 28 | Green Shore | seed, mud, seal, river, hearth | 3 | Finale 2: stoppers you grow decide where the pup and the log end. | 50-56 | 2 | none |
+| 29 | The Last Floe | deep pond, thaw, log ride, crate, stove | 3 | Finale 3: ride the last floe after banking the stove's cold in the deep pond. | 54-60 | 2 | none |
+| 30 | Grandmother's Garden | everything | 3 | Bookend: stove into the cottage before the thaw, then thaw, float the log, bring the pup home, grow the garden hedge. | 58-70 | 1 | Story card only |
+
+Winter for comparison: finale par 40-50 with at most 3 plans; act peaks 36-39. Spring act peaks are 40-50 and its finale 48-70 with 1 to 3 plans.
+
+## Difficulty targets (tested)
+
+| Target | Winter | Spring |
+|---|---|---|
+| Max shortest plans, non-tutorial levels | 10 after slot 10 | 10 from slot 2, 6 from slot 5, 3 from slot 15, 1 at slot 30 |
+| Dead first moves | at least 1 after slot 10 | at least 1 from slot 2, at least 2 from slot 15, at least 3 in the finale |
+| Legal first moves | at least 3 | at least 3 (4 from slot 15) |
+| Par rises within an act | yes | yes, and each act peak beats the previous one |
+| Finale par | above 39 | 48 and up |
+| Mechanic is load-bearing | slides tested | every new tile: replacing it with its plain winter twin (snowbank to water, log to crate, river to water, seed to land, mud to land) changes par or makes the level unsolvable |
+
+## Solver budget per level
+- Warmth tiles: at most 10 (shallow and snowbank count 3, mud and rotten 2, deep 7, thaw and seed count 2 to 3 but only go up).
+- Movable objects: at most 3 (stove, crate, log, seal), 4 only in the finale with tight corridors.
+- `analyze` must finish under 2M nodes on a single core in under a minute; the generator runs at most one search at a time.
+
+## Milestones (stop for approval after each)
+
+| # | Build | Done when |
+|---|---|---|
+| S0 | Offset-only tiles: thaw, snowbank, rotten, seed, mud. Rules, refusals, messages, solver checks, BFS cross-check on tiny boards. | Tests pass; conservation on random play with every tile. No levels yet. |
+| S1 | Act 1 (slots 1-8): boards from the hill-climb generator plus hand edits, art for the five tiles, spring chapter in src/chapters.ts with new ids `spring1`..`spring30`, intro cards, slot 1 tutorial. | Each level meets its row and the targets table; browser check plays spring 1. |
+| S2 | Log and river: shared keeper tile, `settle`, goals-left heuristic, drift animation, log and river art. Act 2 (9-15). | Drift always ends (test); riding replays through `step`; act 2 meets targets. |
+| S3 | Act 3 (16-21) with seed and mud art. | Targets met; load-bearing tests for seed and mud. |
+| S4 | Seal pup: object, water goals, art. Act 4 (22-26). | Targets met; seal never on ice or land on random play. |
+| S5 | Finale (27-30), the difficulty test over all spring levels, docs/levels.md notes. | Every spring level passes the targets test; playtest of slots 1, 9, 16, 22 and 30 by at least 2 people. |
+
+## How to verify difficulty
+For each level, record in docs/levels.md and check in tests/levels.test.ts:
+- **par** from `solve` (equals `par` in the JSON).
+- **shortest plans** from `analyze`, merged across independent load orders on multi-load levels.
+- **first moves** from `firstMoves`: number legal, number dead, number optimal.
+- **load-bearing**: par with the new tile swapped for its winter twin.
+- Generator score as in winter, `par - 2.5 * log2(plans)`, plus +3 per dead first move, with the act's required mechanics enforced. Pick by hand from the top boards; reject boards that look like an earlier one.
+
+## Risks
+- After the thaw, shallow ice cannot hold the stove. That is the theme (move the stove before spring), but post-thaw stove puzzles depend on deep ponds and land.
+- Keeper and log on one tile touches rules, renderer, session and input. Build it behind tests first (S2).
+- Drift is the least readable rule. Keep rivers short, show the drift path while a push or give is pressed, and animate tile by tile.
+- Plan counts with three or four objects inflate; use the merged-order metric.
+- Large finale boards may hit the 2M cap. Fallback: more rock and corridors, fewer warmth tiles, a stone of two.
+- Saved progress: spring uses new ids, so winter best scores and unlocks are untouched; spring unlocks after winter slot 30.
