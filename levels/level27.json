@@ -1,7 +1,7 @@
 {
   "id": "level27",
-  "name": "Frozen Run",
-  "par": 22,
+  "name": "Pond in the Way",
+  "par": 20,
   "season": "winter",
   "tiles": [
     {
@@ -55,21 +55,6 @@
       "kind": "rock"
     },
     {
-      "q": 10,
-      "r": 0,
-      "kind": "rock"
-    },
-    {
-      "q": 11,
-      "r": 0,
-      "kind": "rock"
-    },
-    {
-      "q": 12,
-      "r": 0,
-      "kind": "rock"
-    },
-    {
       "q": 0,
       "r": 1,
       "kind": "rock"
@@ -82,22 +67,23 @@
     {
       "q": 2,
       "r": 1,
-      "kind": "land"
+      "kind": "rock"
     },
     {
       "q": 3,
       "r": 1,
-      "kind": "rock"
+      "kind": "water",
+      "offset": -1
     },
     {
       "q": 4,
       "r": 1,
-      "kind": "rock"
+      "kind": "land"
     },
     {
       "q": 5,
       "r": 1,
-      "kind": "rock"
+      "kind": "land"
     },
     {
       "q": 6,
@@ -120,21 +106,6 @@
       "kind": "rock"
     },
     {
-      "q": 10,
-      "r": 1,
-      "kind": "rock"
-    },
-    {
-      "q": 11,
-      "r": 1,
-      "kind": "rock"
-    },
-    {
-      "q": 12,
-      "r": 1,
-      "kind": "rock"
-    },
-    {
       "q": -1,
       "r": 2,
       "kind": "rock"
@@ -152,117 +123,88 @@
     {
       "q": 2,
       "r": 2,
-      "kind": "deep",
-      "offset": -3
+      "kind": "land"
     },
     {
       "q": 3,
       "r": 2,
-      "kind": "water"
-    },
-    {
-      "q": 4,
-      "r": 2,
-      "kind": "water"
-    },
-    {
-      "q": 5,
-      "r": 2,
-      "kind": "water"
-    },
-    {
-      "q": 6,
-      "r": 2,
-      "kind": "water"
-    },
-    {
-      "q": 7,
-      "r": 2,
-      "kind": "slide"
-    },
-    {
-      "q": 8,
-      "r": 2,
-      "kind": "land"
-    },
-    {
-      "q": 9,
-      "r": 2,
-      "kind": "rock"
-    },
-    {
-      "q": 10,
-      "r": 2,
-      "kind": "rock"
-    },
-    {
-      "q": 11,
-      "r": 2,
-      "kind": "rock"
-    },
-    {
-      "q": -1,
-      "r": 3,
-      "kind": "rock"
-    },
-    {
-      "q": 0,
-      "r": 3,
-      "kind": "rock"
-    },
-    {
-      "q": 1,
-      "r": 3,
-      "kind": "rock"
-    },
-    {
-      "q": 2,
-      "r": 3,
       "kind": "deep",
       "offset": 3
     },
     {
+      "q": 4,
+      "r": 2,
+      "kind": "water"
+    },
+    {
+      "q": 5,
+      "r": 2,
+      "kind": "land"
+    },
+    {
+      "q": 6,
+      "r": 2,
+      "kind": "land"
+    },
+    {
+      "q": 7,
+      "r": 2,
+      "kind": "land"
+    },
+    {
+      "q": 8,
+      "r": 2,
+      "kind": "rock"
+    },
+    {
+      "q": -1,
+      "r": 3,
+      "kind": "rock"
+    },
+    {
+      "q": 0,
+      "r": 3,
+      "kind": "rock"
+    },
+    {
+      "q": 1,
+      "r": 3,
+      "kind": "water"
+    },
+    {
+      "q": 2,
+      "r": 3,
+      "kind": "water",
+      "offset": -1
+    },
+    {
       "q": 3,
       "r": 3,
-      "kind": "land"
+      "kind": "rock"
     },
     {
       "q": 4,
       "r": 3,
-      "kind": "rock"
+      "kind": "water",
+      "offset": -1
     },
     {
       "q": 5,
       "r": 3,
-      "kind": "rock"
+      "kind": "water"
     },
     {
       "q": 6,
       "r": 3,
-      "kind": "rock"
+      "kind": "land"
     },
     {
       "q": 7,
       "r": 3,
-      "kind": "rock"
+      "kind": "land"
     },
     {
       "q": 8,
-      "r": 3,
-      "kind": "rock"
-    },
-    {
-      "q": 9,
-      "r": 3,
-      "kind": "rock"
-    },
-    {
-      "q": 10,
-      "r": 3,
-      "kind": "rock"
-    },
-    {
-      "q": 11,
       "r": 3,
       "kind": "rock"
     },
@@ -315,21 +257,6 @@
       "q": 7,
       "r": 4,
       "kind": "rock"
-    },
-    {
-      "q": 8,
-      "r": 4,
-      "kind": "rock"
-    },
-    {
-      "q": 9,
-      "r": 4,
-      "kind": "rock"
-    },
-    {
-      "q": 10,
-      "r": 4,
-      "kind": "rock"
     }
   ],
   "player": {
@@ -349,7 +276,7 @@
   "goals": [
     {
       "object": "stove",
-      "q": 8,
+      "q": 7,
       "r": 2
     }
   ],
@@ -366,12 +293,12 @@
     },
     {
       "asset": "cottage",
-      "q": 8,
+      "q": 7,
       "r": -1
     },
     {
       "asset": "pine",
-      "q": 6,
+      "q": 5,
       "r": 5
     }
   ]

@@ -1,7 +1,7 @@
 {
   "id": "level28",
-  "name": "Two Crossings",
-  "par": 26,
+  "name": "Hearth by the Pond",
+  "par": 21,
   "season": "winter",
   "tiles": [
     {
@@ -60,16 +60,6 @@
       "kind": "rock"
     },
     {
-      "q": 11,
-      "r": 0,
-      "kind": "rock"
-    },
-    {
-      "q": 12,
-      "r": 0,
-      "kind": "rock"
-    },
-    {
       "q": 0,
       "r": 1,
       "kind": "rock"
@@ -87,17 +77,18 @@
     {
       "q": 3,
       "r": 1,
-      "kind": "rock"
+      "kind": "land"
     },
     {
       "q": 4,
       "r": 1,
-      "kind": "rock"
+      "kind": "land"
     },
     {
       "q": 5,
       "r": 1,
-      "kind": "rock"
+      "kind": "hearth",
+      "offset": -2
     },
     {
       "q": 6,
@@ -125,16 +116,6 @@
       "kind": "rock"
     },
     {
-      "q": 11,
-      "r": 1,
-      "kind": "rock"
-    },
-    {
-      "q": 12,
-      "r": 1,
-      "kind": "rock"
-    },
-    {
       "q": -1,
       "r": 2,
       "kind": "rock"
@@ -152,99 +133,89 @@
     {
       "q": 2,
       "r": 2,
-      "kind": "deep",
-      "offset": -3
+      "kind": "land"
     },
     {
       "q": 3,
       "r": 2,
-      "kind": "water"
+      "kind": "land"
     },
     {
       "q": 4,
       "r": 2,
-      "kind": "water"
+      "kind": "land"
     },
     {
       "q": 5,
       "r": 2,
-      "kind": "land"
-    },
-    {
-      "q": 6,
-      "r": 2,
-      "kind": "water"
-    },
-    {
-      "q": 7,
-      "r": 2,
-      "kind": "water"
-    },
-    {
-      "q": 8,
-      "r": 2,
-      "kind": "land"
-    },
-    {
-      "q": 9,
-      "r": 2,
-      "kind": "land"
-    },
-    {
-      "q": 10,
-      "r": 2,
-      "kind": "land"
-    },
-    {
-      "q": 11,
-      "r": 2,
-      "kind": "rock"
-    },
-    {
-      "q": -1,
-      "r": 3,
-      "kind": "rock"
-    },
-    {
-      "q": 0,
-      "r": 3,
-      "kind": "rock"
-    },
-    {
-      "q": 1,
-      "r": 3,
-      "kind": "rock"
-    },
-    {
-      "q": 2,
-      "r": 3,
       "kind": "deep",
       "offset": 3
     },
     {
-      "q": 3,
+      "q": 6,
+      "r": 2,
+      "kind": "water"
+    },
+    {
+      "q": 7,
+      "r": 2,
+      "kind": "gate"
+    },
+    {
+      "q": 8,
+      "r": 2,
+      "kind": "land"
+    },
+    {
+      "q": 9,
+      "r": 2,
+      "kind": "rock"
+    },
+    {
+      "q": -1,
+      "r": 3,
+      "kind": "rock"
+    },
+    {
+      "q": 0,
       "r": 3,
       "kind": "land"
     },
     {
-      "q": 4,
+      "q": 1,
+      "r": 3,
+      "kind": "land"
+    },
+    {
+      "q": 2,
+      "r": 3,
+      "kind": "land"
+    },
+    {
+      "q": 3,
       "r": 3,
       "kind": "rock"
+    },
+    {
+      "q": 4,
+      "r": 3,
+      "kind": "water",
+      "offset": -1
     },
     {
       "q": 5,
       "r": 3,
-      "kind": "rock"
+      "kind": "deep"
     },
     {
       "q": 6,
       "r": 3,
-      "kind": "rock"
+      "kind": "water"
     },
     {
       "q": 7,
       "r": 3,
-      "kind": "rock"
+      "kind": "land"
     },
     {
       "q": 8,
@@ -253,16 +224,6 @@
     },
     {
       "q": 9,
-      "r": 3,
-      "kind": "rock"
-    },
-    {
-      "q": 10,
-      "r": 3,
-      "kind": "rock"
-    },
-    {
-      "q": 11,
       "r": 3,
       "kind": "rock"
     },
@@ -320,16 +281,6 @@
       "q": 8,
       "r": 4,
       "kind": "rock"
-    },
-    {
-      "q": 9,
-      "r": 4,
-      "kind": "rock"
-    },
-    {
-      "q": 10,
-      "r": 4,
-      "kind": "rock"
     }
   ],
   "player": {
@@ -349,7 +300,7 @@
   "goals": [
     {
       "object": "stove",
-      "q": 9,
+      "q": 8,
       "r": 2
     }
   ],

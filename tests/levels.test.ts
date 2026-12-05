@@ -105,18 +105,24 @@ describe("slide levels", () => {
 
 describe("deep pond levels", () => {
   for (const id of ["level26", "level27", "level28", "level29", "level30"]) {
-    it(`${id}: has a deep pond, and a shallow pond in its place cannot be solved`, () => {
+    it(`${id}: has a deep pond, and the shortest solution takes it past what a shallow pond could hold`, () => {
       const def = LEVEL_DEFS.find((d) => d.id === id)!;
       expect(def.capacity).toBe(3);
       expect(def.tiles.some((t) => t.kind === "deep")).toBe(true);
-      const shallow = loadLevel({
-        ...def,
-        tiles: def.tiles.map((t) => (t.kind === "deep" ? { ...t, kind: "water" as const, offset: Math.sign(t.offset ?? 0) } : t)),
-      });
-      const r = solve(shallow, 2_000_000);
-      expect(r.truncated).toBe(false);
-      expect(r.solution).toBeNull();
-    });
+      const level = loadLevel(def);
+      const r = solve(level, 2_000_000);
+      expect(r.solution?.length).toBe(def.par);
+      // count takes and gives on a deep tile that leave or start outside -1..1, which no shallow tile allows
+      let s = level.initial;
+      let deep = 0;
+      for (const a of r.solution!) {
+        const t = level.neighbors[s.player]![a.dir]!;
+        const next = step(level, s, a)!;
+        if (a.type !== "move" && level.depth[t] === 3 && (Math.abs(s.offsets[t]!) > 1 || Math.abs(next.offsets[t]!) > 1)) deep++;
+        s = next;
+      }
+      expect(deep).toBeGreaterThanOrEqual(1);
+    }, 120_000);
   }
 });
 

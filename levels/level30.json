@@ -1,7 +1,7 @@
 {
   "id": "level30",
-  "name": "Long Water",
-  "par": 28,
+  "name": "The Deep Gate",
+  "par": 31,
   "season": "winter",
   "tiles": [
     {
@@ -87,7 +87,7 @@
     {
       "q": 3,
       "r": 1,
-      "kind": "rock"
+      "kind": "land"
     },
     {
       "q": 4,
@@ -173,17 +173,17 @@
     {
       "q": 6,
       "r": 2,
-      "kind": "water"
+      "kind": "land"
     },
     {
       "q": 7,
       "r": 2,
-      "kind": "water"
+      "kind": "land"
     },
     {
       "q": 8,
       "r": 2,
-      "kind": "land"
+      "kind": "gate"
     },
     {
       "q": 9,
@@ -208,12 +208,12 @@
     {
       "q": 0,
       "r": 3,
-      "kind": "rock"
+      "kind": "land"
     },
     {
       "q": 1,
       "r": 3,
-      "kind": "rock"
+      "kind": "land"
     },
     {
       "q": 2,
@@ -224,7 +224,7 @@
     {
       "q": 3,
       "r": 3,
-      "kind": "land"
+      "kind": "plate"
     },
     {
       "q": 4,
@@ -344,6 +344,12 @@
       "type": "stove",
       "q": 1,
       "r": 2
+    },
+    {
+      "id": "crate",
+      "type": "crate",
+      "q": 1,
+      "r": 3
     }
   ],
   "goals": [
@@ -351,6 +357,11 @@
       "object": "stove",
       "q": 9,
       "r": 2
+    },
+    {
+      "object": "crate",
+      "q": 3,
+      "r": 3
     }
   ],
   "scenery": [

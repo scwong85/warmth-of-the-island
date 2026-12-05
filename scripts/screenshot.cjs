@@ -459,6 +459,18 @@ async function slideLevel(browser, steps, n = 21, title = "Slick ice", shot = "m
   await context.close();
 }
 
+/** Levels 27 to 30 on desktop: each board fits clear of the panels; a screenshot for review. */
+async function deepBoards(browser) {
+  for (const n of [27, 28, 29, 30]) {
+    const label = `desktop (level ${n})`;
+    const vp = { width: 1100, height: 700 };
+    const { context, page } = await open(browser, { viewport: vp }, label, PAGE_URL.replace("level=1", `level=${n}`));
+    await checkBoard(page, label, vp);
+    await page.screenshot({ path: path.join(OUT, `m3-deep${n}.png`) });
+    await context.close();
+  }
+}
+
 async function screens(browser) {
   const label = "screens";
   const context = await browser.newContext({ ...devices["iPhone 13 landscape"] });
@@ -550,6 +562,7 @@ async function main() {
     await hearthLevel(browser, solution("levels/level14.json"));
     await slideLevel(browser, solution("levels/level21.json"));
     await slideLevel(browser, solution("levels/level26.json"), 26, "Deep pond", "m3-deep.png");
+    await deepBoards(browser);
     await screens(browser);
     await portrait(browser);
   } finally {

@@ -75,10 +75,10 @@ A pushed load keeps sliding on `slide` tiles until a boulder, another load, open
 
 ## Levels 26 to 30: the deep pond
 
-A ringed `deep` tile holds up to three warmth each way (offset -3..3) and the stone holds three. A long river needs more warmth taken out than the stone can carry, so the extra has to be dumped in the deep pond. Tested: a shallow pond in its place makes each level unsolvable. Boards are small single-stove corridors; they have many shortest plans (36 to 48), so the difficulty is the length and the dumping order, not a single hidden line.
+A ringed `deep` tile holds up to three warmth each way (offset -3..3) and the stone holds three. Each level uses the deep pond in a different way, and its shortest solution takes the pond past what a shallow pond could hold (tested). Boards came from a hill-climbing search (`par - 2.5*log2(plans)`, with the deep pond required) and hand-built patterns.
 
-- 26 Deep Pond (par 23): intro card; four thin tiles to freeze.
-- 27 Frozen Run (22): the last ice tile is a slide, so the stove glides to the ring.
-- 28 Two Crossings (26): two rivers split by a stretch of land.
-- 29 Glide Across (26): a slide sits inside the river.
-- 30 Long Water (28): five thin tiles, the longest crossing.
+- 26 Deep Pond (par 23, 36 plans): intro card. A corridor river of four thin tiles: freeze them and dump the extra in the deep pond you stand on.
+- 27 Pond in the Way (20, 6 plans): a full deep pond (+3) sits in the stove's path. Draining it takes four warmth, more than the stone holds, and the only places to put it are thick-ice tiles you still need. Only one legal first move.
+- 28 Hearth by the Pond (21, 2 plans): a gate opens only when a hearth that needs two warmth is lit; a full deep pond is the supply. 5 of 19 first moves ruin the level.
+- 29 Two Loads, One Pond (29, about 26k plans, since the crate and stove moves can be done in many orders): the crate needs a full deep pond drained to thin, the stove needs a half-deep pond frozen thick. One of the two first moves is a dead end.
+- 30 The Deep Gate (31, 652 plans): the crate crosses a full deep pond to reach the plate, and that warmth has to go into the other deep pond, which is also the stove's bridge, so you must push the stove across before it melts. 3 of 16 first moves ruin the level.
