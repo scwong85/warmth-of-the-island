@@ -1,0 +1,359 @@
+{
+  "id": "level25",
+  "name": "Fire on Ice",
+  "par": 23,
+  "season": "winter",
+  "tiles": [
+    {
+      "q": 0,
+      "r": 0,
+      "kind": "rock"
+    },
+    {
+      "q": 1,
+      "r": 0,
+      "kind": "rock"
+    },
+    {
+      "q": 2,
+      "r": 0,
+      "kind": "rock"
+    },
+    {
+      "q": 3,
+      "r": 0,
+      "kind": "rock"
+    },
+    {
+      "q": 4,
+      "r": 0,
+      "kind": "rock"
+    },
+    {
+      "q": 5,
+      "r": 0,
+      "kind": "rock"
+    },
+    {
+      "q": 6,
+      "r": 0,
+      "kind": "rock"
+    },
+    {
+      "q": 7,
+      "r": 0,
+      "kind": "rock"
+    },
+    {
+      "q": 8,
+      "r": 0,
+      "kind": "rock"
+    },
+    {
+      "q": 9,
+      "r": 0,
+      "kind": "rock"
+    },
+    {
+      "q": 10,
+      "r": 0,
+      "kind": "rock"
+    },
+    {
+      "q": 11,
+      "r": 0,
+      "kind": "rock"
+    },
+    {
+      "q": 0,
+      "r": 1,
+      "kind": "rock"
+    },
+    {
+      "q": 1,
+      "r": 1,
+      "kind": "rock"
+    },
+    {
+      "q": 2,
+      "r": 1,
+      "kind": "hearth",
+      "offset": -1
+    },
+    {
+      "q": 3,
+      "r": 1,
+      "kind": "slide"
+    },
+    {
+      "q": 4,
+      "r": 1,
+      "kind": "slide"
+    },
+    {
+      "q": 5,
+      "r": 1,
+      "kind": "land"
+    },
+    {
+      "q": 6,
+      "r": 1,
+      "kind": "rock"
+    },
+    {
+      "q": 7,
+      "r": 1,
+      "kind": "rock"
+    },
+    {
+      "q": 8,
+      "r": 1,
+      "kind": "rock"
+    },
+    {
+      "q": 9,
+      "r": 1,
+      "kind": "rock"
+    },
+    {
+      "q": 10,
+      "r": 1,
+      "kind": "rock"
+    },
+    {
+      "q": 11,
+      "r": 1,
+      "kind": "rock"
+    },
+    {
+      "q": -1,
+      "r": 2,
+      "kind": "rock"
+    },
+    {
+      "q": 0,
+      "r": 2,
+      "kind": "land"
+    },
+    {
+      "q": 1,
+      "r": 2,
+      "kind": "land"
+    },
+    {
+      "q": 2,
+      "r": 2,
+      "kind": "slide"
+    },
+    {
+      "q": 3,
+      "r": 2,
+      "kind": "water",
+      "offset": 1
+    },
+    {
+      "q": 4,
+      "r": 2,
+      "kind": "water"
+    },
+    {
+      "q": 5,
+      "r": 2,
+      "kind": "water"
+    },
+    {
+      "q": 6,
+      "r": 2,
+      "kind": "gate"
+    },
+    {
+      "q": 7,
+      "r": 2,
+      "kind": "land"
+    },
+    {
+      "q": 8,
+      "r": 2,
+      "kind": "rock"
+    },
+    {
+      "q": 9,
+      "r": 2,
+      "kind": "land"
+    },
+    {
+      "q": 10,
+      "r": 2,
+      "kind": "rock"
+    },
+    {
+      "q": -1,
+      "r": 3,
+      "kind": "rock"
+    },
+    {
+      "q": 0,
+      "r": 3,
+      "kind": "land"
+    },
+    {
+      "q": 1,
+      "r": 3,
+      "kind": "land"
+    },
+    {
+      "q": 2,
+      "r": 3,
+      "kind": "land"
+    },
+    {
+      "q": 3,
+      "r": 3,
+      "kind": "slide"
+    },
+    {
+      "q": 4,
+      "r": 3,
+      "kind": "land"
+    },
+    {
+      "q": 5,
+      "r": 3,
+      "kind": "plate"
+    },
+    {
+      "q": 6,
+      "r": 3,
+      "kind": "rock"
+    },
+    {
+      "q": 7,
+      "r": 3,
+      "kind": "rock"
+    },
+    {
+      "q": 8,
+      "r": 3,
+      "kind": "land"
+    },
+    {
+      "q": 9,
+      "r": 3,
+      "kind": "slide"
+    },
+    {
+      "q": 10,
+      "r": 3,
+      "kind": "rock"
+    },
+    {
+      "q": -2,
+      "r": 4,
+      "kind": "rock"
+    },
+    {
+      "q": -1,
+      "r": 4,
+      "kind": "rock"
+    },
+    {
+      "q": 0,
+      "r": 4,
+      "kind": "rock"
+    },
+    {
+      "q": 1,
+      "r": 4,
+      "kind": "rock"
+    },
+    {
+      "q": 2,
+      "r": 4,
+      "kind": "rock"
+    },
+    {
+      "q": 3,
+      "r": 4,
+      "kind": "rock"
+    },
+    {
+      "q": 4,
+      "r": 4,
+      "kind": "rock"
+    },
+    {
+      "q": 5,
+      "r": 4,
+      "kind": "rock"
+    },
+    {
+      "q": 6,
+      "r": 4,
+      "kind": "rock"
+    },
+    {
+      "q": 7,
+      "r": 4,
+      "kind": "rock"
+    },
+    {
+      "q": 8,
+      "r": 4,
+      "kind": "rock"
+    },
+    {
+      "q": 9,
+      "r": 4,
+      "kind": "rock"
+    }
+  ],
+  "player": {
+    "q": 0,
+    "r": 2
+  },
+  "carried": 0,
+  "capacity": 2,
+  "objects": [
+    {
+      "id": "stove",
+      "type": "stove",
+      "q": 1,
+      "r": 2
+    },
+    {
+      "id": "crate",
+      "type": "crate",
+      "q": 1,
+      "r": 3
+    }
+  ],
+  "goals": [
+    {
+      "object": "stove",
+      "q": 7,
+      "r": 2
+    }
+  ],
+  "scenery": [
+    {
+      "asset": "pine",
+      "q": 2,
+      "r": -1
+    },
+    {
+      "asset": "birch",
+      "q": 4,
+      "r": -1
+    },
+    {
+      "asset": "cottage",
+      "q": 9,
+      "r": -1
+    },
+    {
+      "asset": "pine",
+      "q": 7,
+      "r": 5
+    }
+  ]
+}

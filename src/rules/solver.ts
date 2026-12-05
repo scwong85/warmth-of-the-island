@@ -125,6 +125,11 @@ function hexDist(level: Level, a: number, b: number): number {
 /** Lower bound on the pushes still needed: each push moves one object one tile. */
 function heuristic(level: Level, s: GameState): number {
   let h = 0;
+  if (level.tileKinds.includes("slide")) {
+    // one push can carry an object several tiles on slick ice, so tile distance would overestimate: count loads left to place
+    for (const g of level.goals) if (s.objects.find((x) => x.id === g.object)!.tile !== g.tile) h++;
+    return h;
+  }
   for (const g of level.goals) {
     const o = s.objects.find((x) => x.id === g.object)!;
     h += hexDist(level, o.tile, g.tile);

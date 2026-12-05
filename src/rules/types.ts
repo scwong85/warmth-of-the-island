@@ -9,9 +9,10 @@ export type Season = "winter";
  * rock   an obstacle: nothing can stand on it or be pushed onto it.
  * plate  like land, and it presses down when an object (not the player) stands on it.
  * gate   a barrier like rock, but it opens while every plate has an object on it and every hearth is lit.
+ * slide  polished ice: solid ground, but an object pushed onto it keeps sliding in that direction until something stops it.
  * hearth like land, but cold at the start (offset -1 or -2): give it warmth to light it. It cannot give warmth back.
  */
-export type TileKind = "land" | "water" | "rock" | "plate" | "gate" | "hearth";
+export type TileKind = "land" | "water" | "rock" | "plate" | "gate" | "hearth" | "slide";
 /** A stove is heavy (needs thick ice). A crate is light (thin ice carries it too). */
 export type ObjectType = "stove" | "crate";
 

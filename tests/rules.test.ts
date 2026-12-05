@@ -10,6 +10,7 @@ import {
   step,
   supports,
   gatesOpen,
+  solveBfs,
   temperature,
   totalWarmth,
   DIRS,
@@ -529,5 +530,65 @@ describe("hearth", () => {
     noPlate.tiles = noPlate.tiles.filter((t) => t.kind !== "hearth");
     noPlate.tiles.find((t) => t.q === 0 && t.r === 1)!.offset = 0;
     expect(() => loadLevel(noPlate)).toThrow();
+  });
+});
+
+describe("slide ice", () => {
+  /** keeper (0,0), crate (1,0), slide (2,0),(3,0), then `after` at (4,0), goal for the crate at (4,0) or (3,0)? see each test. */
+  const slideDef = (after: "land" | "rock", blocker = false): LevelDef => ({
+    id: "s",
+    name: "s",
+    season: "winter",
+    tiles: [
+      { q: 0, r: 0, kind: "land" },
+      { q: 1, r: 0, kind: "land" },
+      { q: 2, r: 0, kind: "slide" },
+      { q: 3, r: 0, kind: "slide" },
+      { q: 4, r: 0, kind: after },
+      { q: 5, r: 0, kind: "land" },
+    ],
+    player: { q: 0, r: 0 },
+    carried: 0,
+    objects: [
+      { id: "crate", type: "crate", q: 1, r: 0 },
+      ...(blocker ? [{ id: "other", type: "crate" as const, q: 4, r: 0 }] : []),
+    ],
+    goals: [{ object: "crate", q: after === "land" ? 4 : 1, r: 0 }],
+  });
+
+  it("an object pushed onto slick ice keeps sliding until the ice ends, then stops on the shore", () => {
+    const level = loadLevel(slideDef("land"));
+    const after = run(level, level.initial, [["move", 0]]);
+    expect(after.objects[0]!.tile).toBe(T(level, 4, 0));
+    expect(after.player).toBe(T(level, 1, 0));
+    expect(isWon(level, after)).toBe(true);
+  });
+
+  it("stops before a rock and before another object", () => {
+    const rock = loadLevel(slideDef("rock"));
+    expect(run(rock, rock.initial, [["move", 0]]).objects[0]!.tile).toBe(T(rock, 3, 0));
+    const blocked = loadLevel(slideDef("land", true));
+    expect(run(blocked, blocked.initial, [["move", 0]]).objects[0]!.tile).toBe(T(blocked, 3, 0));
+  });
+
+  it("is solid ground for the keeper, who does not slide", () => {
+    const level = loadLevel(slideDef("rock"));
+    const s = run(level, level.initial, [["move", 0], ["move", 0]]);
+    expect(s.player).toBe(T(level, 2, 0)); // standing on the slide, not carried along
+    expect(step(level, s, { type: "move", dir: 0 })).toBeNull(); // the crate in front cannot go through the rock
+  });
+
+  it("rejects a slide as a goal or with an offset", () => {
+    const bad = slideDef("land");
+    bad.goals = [{ object: "crate", q: 2, r: 0 }];
+    expect(() => loadLevel(bad)).toThrow();
+    const off = slideDef("land");
+    off.tiles[2]!.offset = 1;
+    expect(() => loadLevel(off)).toThrow();
+  });
+
+  it("A* still agrees with breadth-first search when slides are involved", () => {
+    const level = loadLevel(slideDef("land"));
+    expect(solve(level).solution!.length).toBe(solveBfs(level).solution!.length);
   });
 });

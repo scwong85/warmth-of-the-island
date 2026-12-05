@@ -185,6 +185,16 @@ export const LEVEL14_INTRO: TutorialStep[] = [
   },
 ];
 
+/** Level 21 brings in slick ice: a pushed load keeps sliding until something stops it. */
+export const LEVEL21_INTRO: TutorialStep[] = [
+  {
+    title: "Slick ice",
+    text: "Polished ice is solid, but a load pushed onto it keeps sliding until something stops it: a boulder, another load, open water or the shore. You walk on it normally.",
+    guides: [{ kind: "stove" }, { kind: "goal" }],
+    wait: { kind: "ack" },
+  },
+];
+
 /** Level 12 has no scripted moves: it only says that a bigger stone can give one unit and keep the other. */
 export const LEVEL12_INTRO: TutorialStep[] = [
   {
@@ -252,6 +262,7 @@ export function tutorialFor(levelId: string, input: Input = "touch"): TutorialSt
   if (levelId === "level11") return level11Tutorial(input);
   if (levelId === "level12") return LEVEL12_INTRO;
   if (levelId === "level14") return LEVEL14_INTRO;
+  if (levelId === "level21") return LEVEL21_INTRO;
   return null;
 }
 

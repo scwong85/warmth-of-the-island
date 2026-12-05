@@ -42,6 +42,7 @@ interface TileView {
 
 /** What a tile should look like in a given state. Land never changes. */
 function lookFor(level: Level, state: GameState, tile: number): AssetName {
+  if (level.tileKinds[tile] === "slide") return "tile_slide";
   if (level.tileKinds[tile] !== "water") return "tile_land";
   const t = temperature(level, state, tile);
   if (t <= -1) return "tile_ice_thick";
@@ -100,7 +101,7 @@ export class BoardView {
       group.position.copy(hexToWorld(c.q, c.r));
       group.scale.set(TILE_SCALE, 1, TILE_SCALE);
       group.userData.tile = i;
-      const names: AssetName[] = level.tileKinds[i] !== "water" ? ["tile_land"] : WATER_LOOKS;
+      const names: AssetName[] = level.tileKinds[i] === "slide" ? ["tile_slide"] : level.tileKinds[i] !== "water" ? ["tile_land"] : WATER_LOOKS;
       const looks = new Map<AssetName, THREE.Object3D>();
       for (const n of names) {
         const m = assets.clone(n);

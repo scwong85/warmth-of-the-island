@@ -42,6 +42,7 @@ export function supports(level: Level, state: GameState, tile: number, who: Walk
     case "land":
     case "plate":
     case "hearth":
+    case "slide":
       return true;
     case "rock":
       return false;

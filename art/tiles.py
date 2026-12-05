@@ -51,6 +51,20 @@ def ice_thick():
     return export(b.finish({"top": top}), "tile_ice_thick")
 
 
+def slide():
+    """Slick ice: same height as land so things stand level, but polished, with long shine streaks."""
+    reset_scene()
+    b = Builder("tile_slide", seed=16)
+    top = 0.36
+    b.loft(ring(1.0), 0.0, ring(1.0), 0.28, "ice_edge")
+    b.loft(ring(1.0), 0.28, ring(0.92), top, "ice_thick")
+    b.fan(ring(0.92), top, top + 0.02, "ice_thick")
+    for off in (-0.45, -0.1, 0.25, 0.6):
+        b.strip([(-0.55, off - 0.28), (0.55, off + 0.28)], 0.05, top + 0.024, "water_light")
+    b.strip([(-0.3, -0.6), (0.2, -0.35)], 0.025, top + 0.024, "snow")
+    return export(b.finish({"top": top}), "tile_slide")
+
+
 def land():
     reset_scene()
     b = Builder("tile_land", seed=14)
@@ -85,5 +99,6 @@ if __name__ == "__main__":
     water()
     ice_thin()
     ice_thick()
+    slide()
     land()
     rock()

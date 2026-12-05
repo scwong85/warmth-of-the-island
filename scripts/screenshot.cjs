@@ -171,7 +171,7 @@ async function desktop(browser, steps, steps2) {
   await page.waitForTimeout(1000);
   await page.click("#win-next");
   await page.waitForTimeout(500);
-  check((await page.textContent("#lvl-num")) === "Level 2 of 20", "desktop: next level button should open level 2");
+  check((await page.textContent("#lvl-num")) === "Level 2 of 25", "desktop: next level button should open level 2");
   check((await page.evaluate(() => window.__game.levelId())) === "level2", "desktop: level 2 should be loaded");
   check((await page.textContent("#tip-title")) === "A longer crossing", "desktop: level 2 intro should show");
   check(await page.isVisible("#tip"), "desktop: the intro should be a dialog in the middle");
@@ -201,7 +201,7 @@ async function desktop(browser, steps, steps2) {
   await page.click("#splash-play");
   check((await page.evaluate(() => window.__game.screen())) === "menu", "desktop: Play should open the level menu");
   check((await page.locator(".lvl.star").count()) === 2, "desktop: both levels should show a star after perfect runs");
-  check((await page.locator(".lvl:disabled").count()) === 17, "desktop: only levels 4 to 20 should be locked after finishing two");
+  check((await page.locator(".lvl:disabled").count()) === 22, "desktop: only levels 4 to 25 should be locked after finishing two");
   await page.screenshot({ path: path.join(OUT, "m3-menu-done.png") });
   await page.click('.lvl[data-index="1"]');
   await page.waitForTimeout(400);
@@ -216,7 +216,7 @@ async function desktop(browser, steps, steps2) {
   await page.click("#opt-reset");
   await page.click("#opt-close");
   check(!(await page.isVisible("#options")), "desktop: Done should close the options");
-  check((await page.locator(".lvl:disabled").count()) === 19, "desktop: erasing progress should lock levels 2 to 20 again");
+  check((await page.locator(".lvl:disabled").count()) === 24, "desktop: erasing progress should lock levels 2 to 25 again");
   check((await page.locator(".lvl.done").count()) === 0, "desktop: erasing progress should clear the scores");
   await context.close();
 }
@@ -289,7 +289,7 @@ async function phone(browser, deviceName, steps, steps2, shot) {
   check((await page.$eval('.lvl[data-index="1"]', (b) => !b.disabled)), `${label}: level 2 should be open after finishing level 1`);
   await page.tap('.lvl[data-index="1"]');
   await page.waitForTimeout(500);
-  check((await page.textContent("#lvl-num")) === "Level 2 of 20", `${label}: the level 2 card should open level 2`);
+  check((await page.textContent("#lvl-num")) === "Level 2 of 25", `${label}: the level 2 card should open level 2`);
   check((await page.textContent("#tip-title")) === "A longer crossing", `${label}: level 2 intro should show`);
   await page.tap("#tip-ok");
   await checkBoard(page, `${label} level 2`, vp);
@@ -443,6 +443,20 @@ async function hearthLevel(browser, steps) {
   await context.close();
 }
 
+/** Level 21 on desktop with keys: a push onto slick ice slides the stove on its own. */
+async function slideLevel(browser, steps) {
+  const label = "desktop (level 21, slick ice)";
+  const { context, page } = await open(browser, { viewport: { width: 1100, height: 700 } }, label, PAGE_URL.replace("level=1", "level=21"));
+  check((await page.textContent("#tip-title")) === "Slick ice", `${label}: intro should show`);
+  await page.click("#tip-ok");
+  await page.screenshot({ path: path.join(OUT, "m3-slide.png") });
+  for (const [type, dir] of steps) { await page.keyboard.press(keyFor(type, LETTER[dir])); await page.waitForTimeout(60); }
+  await page.waitForTimeout(1000);
+  check((await movesOf(page)) === steps.length, `${label}: moves should be ${steps.length}, got ${await movesOf(page)}`);
+  check(await page.isVisible("#win"), `${label}: win panel should show`);
+  await context.close();
+}
+
 async function screens(browser) {
   const label = "screens";
   const context = await browser.newContext({ ...devices["iPhone 13 landscape"] });
@@ -532,6 +546,7 @@ async function main() {
     await multiPhone(browser);
     await level11Phone(browser);
     await hearthLevel(browser, solution("levels/level14.json"));
+    await slideLevel(browser, solution("levels/level21.json"));
     await screens(browser);
     await portrait(browser);
   } finally {

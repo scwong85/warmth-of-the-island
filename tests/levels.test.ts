@@ -71,7 +71,7 @@ describe("level 2 teaches reusing warmth", () => {
 });
 
 describe("the A* solver agrees with plain breadth-first search", () => {
-  for (const def of LEVEL_DEFS.filter((d) => (d.par ?? 0) <= 20 && Number(d.id.slice(5)) <= 15)) { // later boards have too many states for the slow reference
+  for (const def of LEVEL_DEFS.filter((d) => (d.par ?? 0) <= 20 && (Number(d.id.slice(5)) <= 15 || (Number(d.id.slice(5)) >= 21 && Number(d.id.slice(5)) <= 24)))) { // later boards have too many states for the slow reference
     it(`${def.id}: same par`, () => {
       const level = loadLevel(def);
       expect(solveBfs(level).solution!.length).toBe(solve(level).solution!.length);
@@ -87,6 +87,18 @@ describe("levels for the two-warmth stone", () => {
       const one = solve(loadLevel({ ...def, capacity: 1 }), 2_000_000);
       expect(one.truncated).toBe(false);
       expect(one.solution).toBeNull();
+    });
+  }
+});
+
+describe("slide levels", () => {
+  for (const id of ["level21", "level22", "level23", "level24", "level25"]) {
+    it(`${id}: has slick ice, and the slide changes the answer (flat ground gives a different par or none)`, () => {
+      const def = LEVEL_DEFS.find((d) => d.id === id)!;
+      expect(def.tiles.some((t) => t.kind === "slide")).toBe(true);
+      const flat = solve(loadLevel({ ...def, tiles: def.tiles.map((t) => (t.kind === "slide" ? { ...t, kind: "land" as const } : t)) }), 2_000_000);
+      expect(flat.truncated).toBe(false);
+      expect(flat.solution === null || flat.solution.length !== def.par).toBe(true);
     });
   }
 });

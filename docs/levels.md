@@ -62,3 +62,13 @@ Generated on rock-bordered boards with a stone of two, scoring `par - 2.5 * log2
 - **19, One Way Through** (par 22, exactly 1 shortest plan): a hearth gate where only one line of play wins at par.
 - **20, The Long Fire** (par 31, 32 plans): the longest, a hearth gate with a crate ring on the near side.
 Levels 16 to 20 are not cross-checked against the slow breadth-first solver (too many states); the A* solver is checked by replaying the solution.
+
+## Levels 21 to 25: slick ice
+
+A pushed load keeps sliding on `slide` tiles until a boulder, another load, open water or the shore stops it. Each level has exactly one shortest plan; flat ground would give a different par (tested).
+
+- 21 Slick Ice (par 15): the intro card. Slide the stove to the ring.
+- 22 Glass Road (17): a chain of slides, so the stop tile decides everything.
+- 23 Skating Crate (17): a crate that must be stopped by a boulder. Only one legal first move.
+- 24 Slide to the Plate (16): a slid crate opens the gate. Only one legal first move.
+- 25 Fire on Ice (23): a cold hearth plus slides; the only slide level with a hearth.

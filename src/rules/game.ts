@@ -1,5 +1,5 @@
-import { DIRS, hexKey, neighbor } from "./hex.ts";
-import type { Action, GameState, Level, LevelDef } from "./types.ts";
+import { DIRS, hexKey, neighbor, type Dir } from "./hex.ts";
+import type { Action, GameState, Level, LevelDef, ObjectType } from "./types.ts";
 import { gatesOpen, hearthLit, supports, temperature, totalWarmth } from "./warmth.ts";
 
 /** Build a Level from level JSON. Throws if the file breaks the warmth invariant. */
@@ -59,7 +59,7 @@ export function loadLevel(def: LevelDef): Level {
   }
   for (const g of goals) {
     const k = kinds[at(g, "goal")];
-    if (k === "rock" || k === "gate" || k === "water" || k === "hearth") throw new Error(`${def.id}: goal of ${g.object} must be on land or a plate`);
+    if (k === "rock" || k === "gate" || k === "water" || k === "hearth" || k === "slide") throw new Error(`${def.id}: goal of ${g.object} must be on land or a plate`);
   }
   const scenery = def.scenery ?? [];
   for (const sc of scenery) {
@@ -118,7 +118,8 @@ export function step(level: Level, s: GameState, a: Action): GameState | null {
       if (pushed >= 0) {
         const dest = level.neighbors[target]![a.dir]!;
         if (dest < 0 || s.objects.some((o) => o.tile === dest)) return null;
-        objects = s.objects.map((o, i) => (i === pushed ? { ...o, tile: dest } : o));
+        const end = slideEnd(level, s, s.objects[pushed]!.type, dest, a.dir);
+        objects = s.objects.map((o, i) => (i === pushed ? { ...o, tile: end } : o));
       }
       next = { ...s, player: target, objects };
       break;
@@ -142,6 +143,24 @@ export function step(level: Level, s: GameState, a: Action): GameState | null {
     }
   }
   return isStable(level, next) ? next : null;
+}
+
+/**
+ * Where an object ends up after being pushed onto `dest`. On ordinary ground it stops there. On a slide it keeps
+ * going in the same direction while the next tile exists, is free, is not a rock or a gate, and carries it.
+ */
+export function slideEnd(level: Level, s: GameState, type: ObjectType, dest: number, dir: Dir): number {
+  let at = dest;
+  while (level.tileKinds[at] === "slide") {
+    const next = level.neighbors[at]![dir]!;
+    if (next < 0 || next === s.player) break;
+    const kind = level.tileKinds[next];
+    if (kind === "rock" || kind === "gate") break;
+    if (s.objects.some((o) => o.tile === next)) break;
+    if (!supports(level, s, next, type)) break;
+    at = next;
+  }
+  return at;
 }
 
 function withOffset(offsets: number[], tile: number, delta: number): number[] {
@@ -190,7 +209,7 @@ export function explainRefusal(level: Level, s: GameState, a: Action): Refusal |
         if (!supports(level, s, dest, pushed.type)) {
           return temperature(level, s, dest) === 0 ? "push_thin" : "push_water";
         }
-        return closesGate(level, s, target, dest) ? "gate_closes" : "unstable";
+        return closesGate(level, s, target, slideEnd(level, s, pushed.type, dest, a.dir)) ? "gate_closes" : "unstable";
       }
       if (level.tileKinds[target] === "rock") return "rock";
       if (level.tileKinds[target] === "gate" && !gatesOpen(level, s)) return "gate_closed";
