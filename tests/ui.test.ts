@@ -97,7 +97,7 @@ describe("interpretKey", () => {
   });
 });
 
-import { DRAG_PX, GIVE_MS, HOLD_MS, HOLD_SLOP_PX, PressGesture, mouseAction, pointerAction, toggleMode } from "../src/ui/pointer.ts";
+import { DRAG_PX, HOLD_SLOP_PX, PressGesture, mouseAction, pointerAction, toggleMode } from "../src/ui/pointer.ts";
 
 describe("pointerAction", () => {
   it("left click or tap follows the mode", () => {
@@ -130,34 +130,14 @@ describe("mouseAction (strict buttons)", () => {
 
 describe("PressGesture", () => {
   const east = { x: 1, y: 0 }; // the tile is to the right of the keeper
-  const both = { canTake: true, canGive: true, axis: east, fallback: "take" as "take" | "give" };
-  const make = (o: Partial<typeof both> = {}) => {
-    const g = new PressGesture({ ...both, ...o });
+  const make = (axis = east) => {
+    const g = new PressGesture({ axis });
     g.down(100, 100);
     return g;
   };
 
-  it("a quick lift is a tap", () => {
-    expect(make().up(120)).toEqual({ kind: "tap" });
-  });
-
-  it("with both legal, a hold takes and a longer hold gives, on release", () => {
-    const g = make();
-    expect(g.autoFire(HOLD_MS)).toBeNull(); // must wait: the player may keep holding to give
-    expect(g.holdIntent(HOLD_MS - 1)).toBeNull();
-    expect(g.up(HOLD_MS)).toEqual({ kind: "warm", how: "hold", intent: "take" });
-    expect(make().up(GIVE_MS - 1)).toEqual({ kind: "warm", how: "hold", intent: "take" });
-    expect(make().up(GIVE_MS)).toEqual({ kind: "warm", how: "hold", intent: "give" });
-  });
-
-  it("with only one legal, it fires at the first threshold", () => {
-    expect(make({ canGive: false }).autoFire(HOLD_MS - 1)).toBeNull();
-    expect(make({ canGive: false }).autoFire(HOLD_MS)).toBe("take");
-    expect(make({ canTake: false }).autoFire(HOLD_MS)).toBe("give");
-  });
-
-  it("with neither legal, the hold tries the fallback so the refusal makes sense", () => {
-    expect(make({ canTake: false, canGive: false, fallback: "give" }).autoFire(HOLD_MS)).toBe("give");
+  it("a lift without a drag is a tap, however long the press lasted", () => {
+    expect(make().up()).toEqual({ kind: "tap" });
   });
 
   it("dragging toward the keeper takes and away gives, once far enough", () => {
@@ -165,36 +145,37 @@ describe("PressGesture", () => {
     toward.move(100 - DRAG_PX + 1, 100);
     expect(toward.dragIntent).toBeNull();
     toward.move(100 - DRAG_PX, 100);
-    expect(toward.up(80)).toEqual({ kind: "warm", how: "drag", intent: "take" });
+    expect(toward.up()).toEqual({ kind: "warm", intent: "take" });
     const away = make();
     away.move(100 + DRAG_PX, 100);
     expect(away.dragging).toBe(true);
-    expect(away.autoFire(HOLD_MS)).toBeNull(); // a drag never becomes a hold
-    expect(away.up(2000)).toEqual({ kind: "warm", how: "drag", intent: "give" });
+    expect(away.up()).toEqual({ kind: "warm", intent: "give" });
   });
 
-  it("dragging back cancels, and a sideways drag does nothing", () => {
+  it("dragging back cancels, a short drag does nothing, and a sideways drag does nothing", () => {
     const g = make();
     g.move(100 + 40, 100);
     g.move(100 + 5, 100);
-    expect(g.dragIntent).toBeNull();
-    expect(g.up(50)).toBeNull();
+    expect(g.up()).toBeNull(); // it was a drag, and dragging back cancels it
+    const short = make();
+    short.move(100 + HOLD_SLOP_PX + 2, 100);
+    expect(short.up()).toBeNull();
     const side = make();
     side.move(100, 100 + 40);
-    expect(side.up(50)).toBeNull();
+    expect(side.up()).toBeNull();
   });
 
   it("small drift stays a tap", () => {
     const g = make();
     g.move(100 + HOLD_SLOP_PX - 1, 100);
     expect(g.dragging).toBe(false);
-    expect(g.up(50)).toEqual({ kind: "tap" });
+    expect(g.up()).toEqual({ kind: "tap" });
   });
 
   it("follows a diagonal axis", () => {
     const d = Math.SQRT1_2;
-    const g = make({ axis: { x: d, y: d } });
+    const g = make({ x: d, y: d });
     g.move(100 + 30, 100 + 30);
-    expect(g.up(0)).toEqual({ kind: "warm", how: "drag", intent: "give" });
+    expect(g.up()).toEqual({ kind: "warm", intent: "give" });
   });
 });

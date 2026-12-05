@@ -2,7 +2,7 @@
 export type Mode = "walk" | "warmth" | "take" | "give";
 /**
  * mouse  left-click walks, right-click takes, middle-click gives (drag with the right button works like touch).
- * hold   touch with tap = walk or push, hold = take, longer hold = give, drag toward = take, drag away = give.
+ * hold   touch with tap = walk or push, drag toward the keeper = take, drag away = give (no timing involved).
  * touch  touch with the classic Walk/Warmth buttons (Warmth splits into Take and Give when the stone holds more than one).
  */
 export type Input = "mouse" | "hold" | "touch";
@@ -29,28 +29,22 @@ export function toggleMode(mode: Mode): Mode {
   return mode === "walk" ? "warmth" : "walk";
 }
 
-/** A finger must stay down this long to count as a hold (take), twice that to give; it may drift this far first. */
-export const HOLD_MS = 350;
-export const GIVE_MS = 700;
+/** A press may drift this far and still be a tap; farther is a drag. */
 export const HOLD_SLOP_PX = 12;
 /** Distance along the keeper-to-tile line a drag needs before it counts. */
 export const DRAG_PX = 24;
 
 export interface PressOptions {
-  canTake: boolean;
-  canGive: boolean;
   /** Unit vector on screen pointing from the keeper to the pressed tile. */
   axis: { x: number; y: number };
-  /** Which action to try when neither is legal, so the refusal reads sensibly. */
-  fallback: Warm;
 }
 
-export type PressResult = { kind: "tap" } | { kind: "warm"; how: "hold" | "drag"; intent: Warm } | null;
+export type PressResult = { kind: "tap" } | { kind: "warm"; intent: Warm } | null;
 
 /**
- * One press on a neighbouring tile. A quick lift is a tap (walk or push). Staying down takes after HOLD_MS and,
- * when both take and give are legal, gives after GIVE_MS. Dragging toward the keeper takes, away from the keeper gives.
- * Pure, so it can be tested without a browser.
+ * One press on a neighbouring tile. A lift without a drag is a tap (walk or push; for the right mouse button, take).
+ * Dragging toward the keeper takes, dragging away from the keeper gives, and dragging back cancels.
+ * There is no hold: how long a press lasts never matters. Pure, so it can be tested without a browser.
  */
 export class PressGesture {
   private x0 = 0;
@@ -77,7 +71,7 @@ export class PressGesture {
     if (Math.hypot(dx, dy) > HOLD_SLOP_PX) this.drag = true;
   }
 
-  /** True once the finger has moved enough that this is a drag, not a tap or hold. */
+  /** True once the finger has moved enough that this is a drag, not a tap. */
   get dragging(): boolean {
     return this.drag;
   }
@@ -88,27 +82,12 @@ export class PressGesture {
     return this.along < 0 ? "take" : "give";
   }
 
-  /** What a hold of this many milliseconds would do, or null if it is not long enough yet. */
-  holdIntent(ms: number): Warm | null {
-    const { canTake, canGive, fallback } = this.o;
-    if (ms < HOLD_MS) return null;
-    if (canTake && canGive) return ms >= GIVE_MS ? "give" : "take";
-    return canTake ? "take" : canGive ? "give" : fallback;
-  }
-
-  /** When only one warm action is legal there is nothing to wait for: fire it at the first threshold. */
-  autoFire(ms: number): Warm | null {
-    if (this.drag || (this.o.canTake && this.o.canGive)) return null;
-    return this.holdIntent(ms);
-  }
-
-  /** Finger lifted after `ms` milliseconds. */
-  up(ms: number): PressResult {
+  /** Finger lifted. */
+  up(): PressResult {
     if (this.drag) {
       const intent = this.dragIntent;
-      return intent ? { kind: "warm", how: "drag", intent } : null;
+      return intent ? { kind: "warm", intent } : null;
     }
-    const intent = this.holdIntent(ms);
-    return intent ? { kind: "warm", how: "hold", intent } : { kind: "tap" };
+    return { kind: "tap" };
   }
 }

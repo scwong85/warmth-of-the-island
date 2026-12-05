@@ -171,7 +171,7 @@ async function desktop(browser, steps, steps2) {
   await page.waitForTimeout(1000);
   await page.click("#win-next");
   await page.waitForTimeout(500);
-  check((await page.textContent("#lvl-num")) === "Level 2 of 15", "desktop: next level button should open level 2");
+  check((await page.textContent("#lvl-num")) === "Level 2 of 20", "desktop: next level button should open level 2");
   check((await page.evaluate(() => window.__game.levelId())) === "level2", "desktop: level 2 should be loaded");
   check((await page.textContent("#tip-title")) === "A longer crossing", "desktop: level 2 intro should show");
   check(await page.isVisible("#tip"), "desktop: the intro should be a dialog in the middle");
@@ -201,7 +201,7 @@ async function desktop(browser, steps, steps2) {
   await page.click("#splash-play");
   check((await page.evaluate(() => window.__game.screen())) === "menu", "desktop: Play should open the level menu");
   check((await page.locator(".lvl.star").count()) === 2, "desktop: both levels should show a star after perfect runs");
-  check((await page.locator(".lvl:disabled").count()) === 12, "desktop: only levels 4 to 15 should be locked after finishing two");
+  check((await page.locator(".lvl:disabled").count()) === 17, "desktop: only levels 4 to 20 should be locked after finishing two");
   await page.screenshot({ path: path.join(OUT, "m3-menu-done.png") });
   await page.click('.lvl[data-index="1"]');
   await page.waitForTimeout(400);
@@ -216,7 +216,7 @@ async function desktop(browser, steps, steps2) {
   await page.click("#opt-reset");
   await page.click("#opt-close");
   check(!(await page.isVisible("#options")), "desktop: Done should close the options");
-  check((await page.locator(".lvl:disabled").count()) === 14, "desktop: erasing progress should lock levels 2 to 15 again");
+  check((await page.locator(".lvl:disabled").count()) === 19, "desktop: erasing progress should lock levels 2 to 20 again");
   check((await page.locator(".lvl.done").count()) === 0, "desktop: erasing progress should clear the scores");
   await context.close();
 }
@@ -289,7 +289,7 @@ async function phone(browser, deviceName, steps, steps2, shot) {
   check((await page.$eval('.lvl[data-index="1"]', (b) => !b.disabled)), `${label}: level 2 should be open after finishing level 1`);
   await page.tap('.lvl[data-index="1"]');
   await page.waitForTimeout(500);
-  check((await page.textContent("#lvl-num")) === "Level 2 of 15", `${label}: the level 2 card should open level 2`);
+  check((await page.textContent("#lvl-num")) === "Level 2 of 20", `${label}: the level 2 card should open level 2`);
   check((await page.textContent("#tip-title")) === "A longer crossing", `${label}: level 2 intro should show`);
   await page.tap("#tip-ok");
   await checkBoard(page, `${label} level 2`, vp);
@@ -303,95 +303,88 @@ async function phone(browser, deviceName, steps, steps2, shot) {
 
 /** Title screen, level menu and options on a phone: loading bar, big buttons, everything inside the screen. */
 /** Tap and hold on a phone: real touch events, no Walk/Warmth buttons. */
+/** Real touch events through CDP: tap a neighbour, or drag it toward (in) or away from (out) the keeper. */
+function touchTools(client, page) {
+  const send = (type, p) => client.send("Input.dispatchTouchEvent", { type, touchPoints: p ? [{ x: p.x, y: p.y }] : [] });
+  const at = (d) => page.evaluate((x) => window.__game.neighbor(x), d);
+  const tap = async (d) => { await send("touchStart", await at(d)); await page.waitForTimeout(60); await send("touchEnd"); await page.waitForTimeout(150); };
+  const drag = async (d, away, label) => {
+    const me = await page.evaluate(() => window.__game.self());
+    const p = await at(d);
+    const k = away ? 1 : -1;
+    await send("touchStart", p);
+    for (let i = 1; i <= 6; i++) { await send("touchMove", { x: p.x + k * (p.x - me.x) * 0.15 * i, y: p.y + k * (p.y - me.y) * 0.15 * i }); await page.waitForTimeout(16); }
+    if (label) check(await page.isVisible(".dragpill.show"), `${label}: dragging should show the pill`);
+    await send("touchEnd");
+    await page.waitForTimeout(200);
+  };
+  return { send, at, tap, drag };
+}
+
 async function holdPhone(browser, steps) {
-  const label = "iPhone 13 landscape (tap + hold)";
+  const label = "iPhone 13 landscape (tap + drag)";
   const { context, page } = await open(browser, { ...devices["iPhone 13 landscape"] }, label);
   const client = await context.newCDPSession(page);
-  const touch = async (p, ms) => {
-    await client.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x: p.x, y: p.y }] });
-    await page.waitForTimeout(ms);
-    await client.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
-    await page.waitForTimeout(120);
-  };
-  check(!(await page.isVisible("#mode")), `${label}: no Walk/Warmth switch with tap + hold`);
-  check(await page.isVisible("#mouse-help"), `${label}: the tap/hold help should show`);
-  check((await page.textContent("#mh-r-key")) === "hold", `${label}: help should name the hold gesture`);
+  const { send, at, tap, drag } = touchTools(client, page);
+  check(!(await page.isVisible("#mode")), `${label}: no Walk/Warmth switch with tap + drag`);
+  check(await page.isVisible("#mouse-help"), `${label}: the tap/drag help should show`);
+  check((await page.textContent("#mh-r-key")) === "in", `${label}: help should name the drag-in gesture`);
   check((await page.textContent("#coach-title")) === "This is you", `${label}: tutorial should start`);
-  const at = (d) => page.evaluate((x) => window.__game.neighbor(x), d);
   for (let i = 0; i < 3; i++) { await page.tap("#coach-next"); await page.waitForTimeout(60); }
   check((await page.textContent("#coach-title")) === "Walk", `${label}: tutorial should reach Walk (no mode step)`);
-  await touch(await at(0), 60); // a tap walks
+  await tap(0);
   check((await movesOf(page)) === 1, `${label}: a tap should walk`);
   check((await page.textContent("#coach-title")) === "Take warmth", `${label}: next step should be Take warmth`);
-  await touch(await at(2), 60); // a tap is not a take
-  check((await movesOf(page)) === 1, `${label}: a quick tap must not take warmth`);
-  await page.waitForTimeout(300);
-  const p = await at(2);
-  await client.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x: p.x, y: p.y }] });
+  await tap(2); // a tap is not a take
+  check((await movesOf(page)) === 1, `${label}: a tap must not take warmth`);
+  await send("touchStart", await at(2)); // pressing and holding does nothing either
+  await page.waitForTimeout(1200);
+  await send("touchEnd");
   await page.waitForTimeout(150);
-  check(await page.isVisible(".holdring.run"), `${label}: the ring should fill while holding`);
-  await page.screenshot({ path: path.join(OUT, "m3-hold-ring.png") });
-  await page.waitForTimeout(450);
-  await client.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
-  await page.waitForTimeout(150);
-  check((await movesOf(page)) === 2, `${label}: holding should take warmth`);
-  check(!(await page.isVisible(".holdring.run")), `${label}: the ring should go away after the hold fires`);
-  await touch(await at(4), 600); // hold: give
-  check((await movesOf(page)) === 3, `${label}: holding should give warmth`);
+  check((await movesOf(page)) === 1, `${label}: holding must not take warmth any more`);
+  await drag(2, false, label); // drag toward the keeper: take
+  check((await movesOf(page)) === 2, `${label}: dragging toward the keeper should take warmth`);
+  await drag(4, false); // wrong way for a give: still the take step is over, so this is a refused take (stone full)
+  check((await movesOf(page)) === 2, `${label}: dragging toward with a full stone should be refused`);
+  await drag(4, true); // drag away: give
+  check((await movesOf(page)) === 3, `${label}: dragging away should give warmth`);
   await page.tap("#coach-next");
   await page.tap("#restart");
-  // the whole level with taps and holds, no switching
+  // the whole level with taps and drags, no switching
   for (let i = 0; i < steps.length; i++) {
     const [type, dir] = steps[i];
-    await touch(await at(Number(dir)), type === "move" ? 60 : 520);
+    if (type === "move") await tap(Number(dir));
+    else await drag(Number(dir), type === "give");
     check((await movesOf(page)) === i + 1, `${label}: step ${i + 1} (${type}:${dir}) was not accepted`);
     if (problems.length > 20) break;
   }
   await page.waitForTimeout(1000);
-  check(await page.isVisible("#win"), `${label}: the win panel should show after taps and holds`);
+  check(await page.isVisible("#win"), `${label}: the win panel should show after taps and drags`);
   await page.screenshot({ path: path.join(OUT, "m3-hold-win.png") });
   await context.close();
 }
 
-/** A warmstone of two (?capacity=2, test only): hold = take, long hold = give, drag toward = take, drag away = give. */
+/** A warmstone of two (?capacity=2, test only): drag toward takes, drag away gives, a partial give keeps one unit. */
 async function multiPhone(browser) {
   const label = "iPhone 13 landscape (two-warmth stone)";
   const { context, page } = await open(browser, { ...devices["iPhone 13 landscape"] }, label, PAGE_URL.replace("?test", "?test&capacity=2"));
   const client = await context.newCDPSession(page);
-  const send = (type, p) => client.send("Input.dispatchTouchEvent", { type, touchPoints: p ? [{ x: p.x, y: p.y }] : [] });
-  const at = (d) => page.evaluate((x) => window.__game.neighbor(x), d);
+  const { tap, drag } = touchTools(client, page);
   const stone = () => page.textContent("#stone-text");
   await page.tap("#coach-skip");
   for (let i = 0; i < 3 && (await page.isVisible("#coach-skip")); i++) await page.tap("#coach-skip");
   await page.waitForTimeout(200);
-  const hold = async (p, ms) => { await send("touchStart", p); await page.waitForTimeout(ms); await send("touchEnd"); await page.waitForTimeout(150); };
-  const drag = async (dir, away) => {
-    const me = await page.evaluate(() => window.__game.self());
-    const p = await at(dir);
-    const k = away ? 1 : -1;
-    await send("touchStart", p);
-    for (let i = 1; i <= 6; i++) { await send("touchMove", { x: p.x + k * (p.x - me.x) * 0.15 * i, y: p.y + k * (p.y - me.y) * 0.15 * i }); await page.waitForTimeout(16); }
-    check(await page.isVisible(".dragpill.show"), `${label}: dragging should show the pill`);
-    await send("touchEnd");
-    await page.waitForTimeout(150);
-  };
-  await hold(await at(0), 60); // walk
+  await tap(0);
   check((await movesOf(page)) === 1, `${label}: tap walks`);
-  await hold(await at(2), 450); // only take is legal: fires at the first threshold
-  check((await movesOf(page)) === 2 && (await stone()).includes("1 of 2"), `${label}: a hold takes one unit (${await stone()})`);
-  await send("touchStart", await at(4));
-  await page.waitForTimeout(500);
-  check(await page.isVisible(".dragpill.show"), `${label}: a hold with both legal should wait and say so`);
-  check((await movesOf(page)) === 2, `${label}: nothing fires before release when both are legal`);
-  await page.waitForTimeout(350);
-  await page.screenshot({ path: path.join(OUT, "m3-hold-give.png") });
-  await send("touchEnd");
-  await page.waitForTimeout(150);
-  check((await movesOf(page)) === 3 && (await stone()).includes("empty"), `${label}: a long hold gives (${await stone()})`);
+  await drag(2, false, label);
+  check((await movesOf(page)) === 2 && (await stone()).includes("1 of 2"), `${label}: dragging toward takes one unit (${await stone()})`);
   await drag(4, false);
-  check((await movesOf(page)) === 4 && (await stone()).includes("1 of 2"), `${label}: dragging toward the keeper takes (${await stone()})`);
+  check((await movesOf(page)) === 3 && (await stone()).includes("full"), `${label}: a second take fills the stone (${await stone()})`);
+  await page.screenshot({ path: path.join(OUT, "m3-hold-give.png") });
   await drag(4, true);
-  check((await movesOf(page)) === 5 && (await stone()).includes("empty"), `${label}: dragging away gives (${await stone()})`);
+  check((await movesOf(page)) === 4 && (await stone()).includes("1 of 2"), `${label}: dragging away gives one and keeps one (${await stone()})`);
+  await drag(4, true);
+  check((await movesOf(page)) === 5 && (await stone()).includes("empty"), `${label}: dragging away again empties the stone (${await stone()})`);
   await context.close();
 }
 

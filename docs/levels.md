@@ -53,3 +53,12 @@ The hearth is a cold tile (offset -1 or -2) that only takes warmth. Lit at 0, it
 - **Level 14, The Cold Hearth** (par 12, 2 plans): the first hearth. The open-water strait takes two takes to freeze, then one give lights the hearth while the other unit stays in the stone. Intro card.
 - **Level 15, Two Fires** (par 19, 6 plans): two hearths and two open-water tiles. Both fires must burn before the gate opens.
 Honest note: giving one while keeping one is a shortcut here (the shortest solution saves 1 to 2 actions over never giving from a full stone), not strictly forced. The hearth does force a give, because the gate cannot open otherwise.
+
+## Levels 16 to 20 (capacity 2, found by the hill-climb generator)
+Generated on rock-bordered boards with a stone of two, scoring `par - 2.5 * log2(shortest plans)`. With a stone of two, short boards get solved quickly, so these are not much longer than before: the difficulty is in how few plans there are and in combining hearths, plates, crates and detours, not in raw par.
+- **16, Frozen Fire** (par 20, 3 plans): hearth gate with boulders and scattered pools.
+- **17, Plates and Pines** (par 20, 4 plans): crate on a plate plus the stove through the gate.
+- **18, Twin Fires** (par 23, 12 plans): two hearths, and the crate has its own ring.
+- **19, One Way Through** (par 22, exactly 1 shortest plan): a hearth gate where only one line of play wins at par.
+- **20, The Long Fire** (par 31, 32 plans): the longest, a hearth gate with a crate ring on the near side.
+Levels 16 to 20 are not cross-checked against the slow breadth-first solver (too many states); the A* solver is checked by replaying the solution.

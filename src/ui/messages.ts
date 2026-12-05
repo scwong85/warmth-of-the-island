@@ -7,13 +7,13 @@ export function howTo(what: "take" | "give", input: Input): string {
     return input === "mouse"
       ? "right-click a tile, or drag toward you with the right button"
       : input === "hold"
-        ? "hold a tile, or drag it toward you"
+        ? "drag a tile toward you"
         : "press Take, then tap a tile";
   }
   return input === "mouse"
     ? "middle-click a tile, or drag away with the right button"
     : input === "hold"
-      ? "keep holding a tile until the ring turns orange, or drag it away from you"
+      ? "drag a tile away from you"
       : "press Give, then tap a tile";
 }
 

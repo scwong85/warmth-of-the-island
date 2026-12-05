@@ -37,3 +37,7 @@ The game is an installable web app (Chrome/Edge/Android: browser install option 
 
 ## Touch controls: tap and hold
 Research on our own levels (optimal solutions of levels 1 to 10, 233 actions): the Walk/Warmth switch cost 74 extra taps, and 49 of 52 warmth actions target a tile the keeper could also walk onto, so the game cannot guess the intent from context. Auto-switching the mode did no better (73 switches). So touch now copies the mouse: tap = left-click (walk or push), press and hold = right-click (take or give). A ring fills under the finger for 350 ms, a short vibration confirms, lifting early is a tap, drifting more than 12 px cancels. The action chips show "tap" and "hold" badges, and the tutorial teaches holding. The old buttons remain under Options > Touch controls. Checked in the browser with real touch events (`holdPhone` in scripts/screenshot.cjs).
+
+
+### Update: drag instead of hold
+Press-and-hold timing (350 ms to take, 700 ms to give) was easy to misjudge on a real phone. Touch now uses tap = walk or push, drag toward the keeper = take, drag away = give. The hold ring is gone. The classic Walk/Warmth buttons remain an option.

@@ -152,18 +152,18 @@ export const LEVEL8_INTRO: TutorialStep[] = [
   },
 ];
 
-/** Touch with tap and hold: no Warmth button, so a press and hold does the choosing. */
+/** Touch with tap and drag: no Warmth button, so dragging in or out does the choosing. */
 export const LEVEL1_TUTORIAL_HOLD: TutorialStep[] = LEVEL1_TUTORIAL.filter((s) => s.wait.kind !== "mode").map((s) => {
   switch (s.title) {
     case "Take warmth":
       return {
         ...s,
-        text: "You carry a warmstone. Put a finger on the glowing tile and drag it toward you to take its warmth. (Holding the tile until the ring fills works too.) A colder tile freezes into thick ice that can carry the stove.",
+        text: "You carry a warmstone. Put a finger on the glowing tile and drag it toward you to take its warmth. A colder tile freezes into thick ice that can carry the stove.",
       };
     case "Give warmth":
       return {
         ...s,
-        text: "Your stone is full. Drag the glowing tile away from you to give the warmth away, or hold it until the ring fills. It melts into water. Warmth is only moved, never made.",
+        text: "Your stone is full. Drag the glowing tile away from you to give the warmth away. It melts into water. Warmth is only moved, never made.",
       };
     case "Your turn":
       return {
@@ -185,11 +185,11 @@ export const LEVEL14_INTRO: TutorialStep[] = [
   },
 ];
 
-/** Level 12 has no scripted moves: it only says what the longer hold is for. */
+/** Level 12 has no scripted moves: it only says that a bigger stone can give one unit and keep the other. */
 export const LEVEL12_INTRO: TutorialStep[] = [
   {
     title: "Give some back",
-    text: "With a stone of two you may need to give one unit away while keeping the other. A short hold takes, a long hold gives. Dragging toward you takes, away gives.",
+    text: "With a stone of two you may need to give one unit away while keeping the other. Drag a tile toward you to take, away from you to give.",
     guides: [{ kind: "stove" }, { kind: "goal" }],
     wait: { kind: "ack" },
   },
@@ -204,7 +204,7 @@ const LEVEL11_ACTIONS: ["move" | "take", Dir][] = [["move", 5], ["move", 0], ["m
 export function level11Tutorial(input: Input): TutorialStep[] {
   const takeText: Record<Input, string> = {
     mouse: "Right-click the glowing tile to take its warmth. It freezes thick.",
-    hold: "Drag the glowing tile toward you, or hold it, to take its warmth. It freezes thick.",
+    hold: "Drag the glowing tile toward you to take its warmth. It freezes thick.",
     touch: "Tap the glowing tile to take its warmth. It freezes thick.",
   };
   const steps: TutorialStep[] = [

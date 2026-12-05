@@ -88,7 +88,6 @@
       .dragpill.show { display: block; }
       .dragpill.take { background: var(--cold); color: #fff; }
       .dragpill.give { background: var(--warm); color: #3a2400; }
-      .holdring.full circle.fg { stroke-dashoffset: 0; }
       .k.word { width: auto; padding: 0 6px; }
       .chip .k.word { width: auto; padding: 0 5px; }
       @media (max-height: 520px) {
@@ -97,13 +96,6 @@
         #mouse-help .mh span { display: flex; flex-direction: column; }
         #mh-drag { display: none; }
       }
-      .holdring { position: absolute; width: 60px; height: 60px; transform: translate(-50%, -50%); pointer-events: none; display: none; z-index: 4; }
-      .holdring.run { display: block; }
-      .holdring circle { fill: rgba(255,255,255,.25); stroke: rgba(255,255,255,.7); stroke-width: 5; }
-      .holdring circle.fg { fill: none; stroke: var(--cold); stroke-linecap: round; stroke-dasharray: 151; stroke-dashoffset: 151; transform: rotate(-90deg); transform-origin: 50% 50%; }
-      .holdring.give circle.fg { stroke: var(--warm); }
-      .holdring.run circle.fg { animation: holdfill var(--hold-ms, 350ms) linear forwards; }
-      @keyframes holdfill { to { stroke-dashoffset: 0; } }
       .chip .ln { display: flex; align-items: center; gap: 5px; white-space: nowrap; }
       .chip .ln + .ln { margin-top: 3px; }
       .chip .k { width: 16px; height: 16px; line-height: 16px; font-size: 10px; border-radius: 5px; }
@@ -330,7 +322,7 @@
         <div class="opt"><span>Music</span><button id="opt-music" type="button" aria-pressed="true">On</button></div>
         <div class="opt"><span>Volume</span><input id="opt-volume" type="range" min="0" max="100" step="5" aria-label="Music volume" /></div>
         <div class="opt"><span>Tutorials</span><button id="opt-tutorials" type="button">Show again</button></div>
-        <div class="opt" id="opt-touch-row"><span>Touch controls</span><button id="opt-touch" type="button">Tap + hold</button></div>
+        <div class="opt" id="opt-touch-row"><span>Touch controls</span><button id="opt-touch" type="button">Tap + drag</button></div>
         <div class="opt" id="opt-install-row" hidden><span>App</span><button id="opt-install" type="button">Install</button></div>
         <div class="opt"><span>Progress</span><button id="opt-reset" type="button">Erase</button></div>
         <p class="fine"><b>Mouse:</b> left-click walks and pushes, right-click takes and gives warmth.<br /><b>Touch:</b> use the Walk and Warmth buttons, then tap a tile.<br /><b>Keys:</b> Q E A D Z C move, Shift + key warmth, U undo, R restart, Esc menu.<span class="install-tip"><br /><b>Install:</b> browser install option, or on iPhone/iPad Share → Add to Home Screen.</span></p>

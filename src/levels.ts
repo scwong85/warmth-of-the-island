@@ -13,6 +13,11 @@ import level12Def from "../levels/level12.json";
 import level13Def from "../levels/level13.json";
 import level14Def from "../levels/level14.json";
 import level15Def from "../levels/level15.json";
+import level16Def from "../levels/level16.json";
+import level17Def from "../levels/level17.json";
+import level18Def from "../levels/level18.json";
+import level19Def from "../levels/level19.json";
+import level20Def from "../levels/level20.json";
 import type { LevelDef } from "./rules/types.ts";
 
 /** Play order. Finishing a level unlocks the next one. */
@@ -30,4 +35,9 @@ export const LEVEL_DEFS: LevelDef[] = [level1Def as LevelDef, level2Def as Level
   level13Def as LevelDef,
   level14Def as LevelDef,
   level15Def as LevelDef,
+  level16Def as LevelDef,
+  level17Def as LevelDef,
+  level18Def as LevelDef,
+  level19Def as LevelDef,
+  level20Def as LevelDef,
 ];

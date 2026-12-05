@@ -7,7 +7,7 @@ import { BoardView } from "./render/board.ts";
 import { loadAssets, type Assets } from "./render/assets.ts";
 import { interpretKey } from "./ui/keys.ts";
 import { refusalText, SELF_TILE, TOO_FAR } from "./ui/messages.ts";
-import { GIVE_MS, HOLD_MS, PressGesture, mouseAction, pointerAction, type Input, type Intent, type Mode } from "./ui/pointer.ts";
+import { PressGesture, mouseAction, pointerAction, type Input, type Intent, type Mode } from "./ui/pointer.ts";
 import { hintFor, previewOne, type TilePreview } from "./ui/preview.ts";
 import { Music } from "./ui/music.ts";
 import { Progress, type Store } from "./ui/progress.ts";
@@ -82,7 +82,7 @@ let session = new Session(level);
 let view!: BoardView; // set by openLevel; every use is behind screen === "game"
 let canvas = $("board") as HTMLCanvasElement;
 let mode: Mode = "walk";
-/** What a finger means: tap + hold by default, or the classic Walk/Warmth buttons if the player chose them. */
+/** What a finger means: tap + drag by default, or the classic Walk/Warmth buttons if the player chose them. */
 const touchInput = (): Input => (progress.touchScheme === "hold" ? "hold" : "touch");
 let input: Input = matchMedia("(pointer: coarse)").matches ? touchInput() : "mouse";
 let tutorial: Tutorial | null = null;
@@ -129,11 +129,11 @@ function tileFor(dir: Dir): number {
   return level.neighbors[session.state.player]![dir]!;
 }
 
-type Badge = "L" | "R" | "M" | "hold" | "long";
-/** The little key on a marker: a mouse button letter, or for a finger the word (tap, hold, long hold). */
+type Badge = "L" | "R" | "M";
+/** The little key on a marker: a mouse button letter, or for a finger the gesture (tap, drag in, drag out). */
 const badge = (k: Badge) => {
-  const word = { L: "tap", R: "hold", M: "hold", hold: "hold", long: "long" }[k];
-  return input === "hold" ? `<i class="k word ${k === "long" ? "M" : "R"}">${word}</i>` : `<i class="k ${k}">${k}</i>`;
+  const word = { L: "tap", R: "drag in", M: "drag out" }[k];
+  return input === "hold" ? `<i class="k word ${k}">${word}</i>` : `<i class="k ${k}">${k}</i>`;
 };
 
 /** Text of the marker on one neighbouring tile. Mouse and finger show every legal action, classic touch only the current mode. */
@@ -144,8 +144,7 @@ function chipFor(walk?: TilePreview, take?: TilePreview, give?: TilePreview): { 
   const short = (e?: string) => (e ?? "").replace("open water", "water").replace(" ice", ""); // keeps neighbouring chips from overlapping
   if (usable(walk)) lines.push(`${withBadge ? badge("L") : ""}${walk.kind === "push" ? "Push" : "Walk"}`);
   if (usable(take)) lines.push(`${withBadge ? badge("R") : ""}Take → ${short(take.effect)}`);
-  // on a finger, a give that has no take beside it needs only the first hold
-  if (usable(give)) lines.push(`${withBadge ? badge(input === "hold" && !usable(take) ? "hold" : input === "hold" ? "long" : "M") : ""}Give → ${short(give.effect)}`);
+  if (usable(give)) lines.push(`${withBadge ? badge("M") : ""}Give → ${short(give.effect)}`);
   if (lines.length === 0) return { html: "✕", cls: "blocked" };
   const only = lines.length === 1 ? (usable(walk) ? walk.kind : usable(take) ? "take" : "give") : "combo";
   return { html: lines.map((l) => `<span class="ln">${l}</span>`).join(""), cls: only };
@@ -181,14 +180,14 @@ function refresh(): void {
   $("mode-warmth").classList.toggle("give", full);
   $("warmth-sub").textContent = full ? "give" : "take";
   const holdUi = input === "hold";
-  const keys = holdUi ? ["tap", "hold", "long"] : ["L", "R", "M"];
-  const names = holdUi ? ["Tap", "Hold", "Long hold"] : ["Left-click", "Right-click", "Middle-click"];
+  const keys = holdUi ? ["tap", "in", "out"] : ["L", "R", "M"];
+  const names = holdUi ? ["Tap", "Drag toward you", "Drag away"] : ["Left-click", "Right-click", "Middle-click"];
   (["l", "r", "m"] as const).forEach((id, n) => {
     $(`mh-${id}-key`).textContent = keys[n]!;
     $(`mh-${id}-key`).classList.toggle("word", holdUi);
     $(`mh-${id}-name`).textContent = names[n]!;
   });
-  $("mh-drag").textContent = holdUi ? "Or drag toward you to take, away to give" : "Right-drag toward you to take, away to give";
+  $("mh-drag").textContent = holdUi ? "" : "Right-drag toward you to take, away to give";
   ($("undo") as HTMLButtonElement).disabled = tut || session.moves === 0;
   ($("restart") as HTMLButtonElement).disabled = tut || session.moves === 0;
 
@@ -344,8 +343,8 @@ function nudgeTutorial(tile: number): void {
         w.type === "move"
           ? "Tap the glowing tile to continue."
           : w.type === "take"
-            ? "Drag the glowing tile toward you, or press and hold it, to continue."
-            : "Drag the glowing tile away from you, or press and hold it, to continue.";
+            ? "Put a finger on the glowing tile and drag it toward you to continue."
+            : "Put a finger on the glowing tile and drag it away from you to continue.";
     } else if (input === "mouse") {
       const click = w.type === "move" ? "Left-click" : w.type === "take" ? "Right-click" : "Middle-click";
       text = tile === tileFor(w.dir) ? `Use ${click.toLowerCase()} on the glowing tile to continue.` : `${click} the glowing tile to continue.`;
@@ -512,10 +511,6 @@ function dirTo(tile: number): Dir | null {
 }
 
 // ---------------------------------------------------------------- press, hold and drag
-const holdRing = document.createElement("div");
-holdRing.className = "holdring";
-holdRing.innerHTML = '<svg viewBox="0 0 60 60" width="60" height="60"><circle cx="30" cy="30" r="24"/><circle class="fg" cx="30" cy="30" r="24"/></svg>';
-overlay.appendChild(holdRing);
 const dragPill = document.createElement("div");
 dragPill.className = "dragpill";
 overlay.appendChild(dragPill);
@@ -524,28 +519,16 @@ interface Press {
   dir: Dir;
   tile: number;
   gesture: PressGesture;
-  t0: number;
   mouse: boolean;
-  timers: number[];
 }
 let press: Press | null = null;
 
 function pressEnd(): void {
-  if (press) for (const t of press.timers) window.clearTimeout(t);
   press = null;
-  holdRing.classList.remove("run");
   dragPill.classList.remove("show", "take", "give");
 }
 
-function runRing(ms: number, give: boolean): void {
-  holdRing.style.setProperty("--hold-ms", `${ms}ms`);
-  holdRing.classList.toggle("give", give);
-  holdRing.classList.remove("run");
-  void holdRing.offsetWidth; // restart the fill animation
-  holdRing.classList.add("run");
-}
-
-/** A press went down on a neighbouring tile. Touch: tap walks, hold takes, longer hold gives. Right mouse button: click takes, drag does either. */
+/** A press went down on a neighbouring tile. Touch: tap walks, drag toward takes, drag away gives. Right mouse button: click takes, drag does either. */
 function pressStart(e: PointerEvent, tile: number, mouse: boolean): void {
   pressEnd();
   if (session.won || tile < 0) return;
@@ -555,51 +538,14 @@ function pressStart(e: PointerEvent, tile: number, mouse: boolean): void {
   const from = view.tileToClient(session.state.player);
   const to = view.tileToClient(tile);
   const len = Math.hypot(to.x - from.x, to.y - from.y) || 1;
-  const canTake = previewOne(level, session.state, dir, "take")?.kind === "take";
-  const canGive = previewOne(level, session.state, dir, "give")?.kind === "give";
-  const gesture = new PressGesture({
-    canTake,
-    canGive,
-    axis: { x: (to.x - from.x) / len, y: (to.y - from.y) / len },
-    fallback: session.state.carried > 0 ? "give" : "take",
-  });
+  const gesture = new PressGesture({ axis: { x: (to.x - from.x) / len, y: (to.y - from.y) / len } });
   gesture.down(e.clientX, e.clientY);
-  const me: Press = { id: e.pointerId, dir, tile, gesture, t0: performance.now(), mouse, timers: [] };
-  press = me;
+  press = { id: e.pointerId, dir, tile, gesture, mouse };
   try {
     canvas.setPointerCapture(e.pointerId);
   } catch {
     /* the press still works without capture */
   }
-  if (mouse) return;
-  const p = view.tileToClient(tile);
-  holdRing.style.left = `${p.x}px`;
-  holdRing.style.top = `${p.y}px`;
-  runRing(HOLD_MS, !canTake && (canGive || session.state.carried > 0));
-  me.timers.push(
-    window.setTimeout(() => {
-      if (press !== me || gesture.dragging) return;
-      navigator.vibrate?.(12);
-      const auto = gesture.autoFire(HOLD_MS);
-      if (auto) {
-        pressEnd();
-        return act(auto, dir);
-      }
-      // both are possible: release now takes, keep holding to give
-      runRing(GIVE_MS - HOLD_MS, true);
-      dragPill.textContent = "Release to take · keep holding to give";
-      dragPill.className = "dragpill show take";
-      placePill(tile);
-    }, HOLD_MS),
-    window.setTimeout(() => {
-      if (press !== me || gesture.dragging || !(canTake && canGive)) return;
-      navigator.vibrate?.([12, 50, 12]);
-      holdRing.classList.remove("run");
-      holdRing.classList.add("give", "full");
-      dragPill.textContent = "Release to give";
-      dragPill.className = "dragpill show give";
-    }, GIVE_MS),
-  );
 }
 
 function placePill(tile: number): void {
@@ -613,9 +559,6 @@ function pressMove(e: PointerEvent): void {
   if (!press || e.pointerId !== press.id) return;
   press.gesture.move(e.clientX, e.clientY);
   if (!press.gesture.dragging) return;
-  for (const t of press.timers) window.clearTimeout(t);
-  press.timers = [];
-  holdRing.classList.remove("run");
   const intent = press.gesture.dragIntent;
   dragPill.textContent = intent === "take" ? "Release to take" : intent === "give" ? "Release to give" : "Toward you takes, away gives";
   dragPill.className = `dragpill show ${intent ?? ""}`;
@@ -647,7 +590,7 @@ function bindCanvas(c: HTMLCanvasElement): void {
   const lift = (e: PointerEvent) => {
     if (!press || e.pointerId !== press.id) return;
     const was = press;
-    const result = was.gesture.up(was.mouse ? 0 : performance.now() - was.t0);
+    const result = was.gesture.up();
     pressEnd();
     if (!result) return;
     if (result.kind === "tap") act(was.mouse ? "take" : "move", was.dir);
@@ -858,7 +801,7 @@ function paintOptions(): void {
   m.textContent = music.on ? "On" : "Off";
   m.setAttribute("aria-pressed", String(music.on));
   ($("opt-volume") as HTMLInputElement).value = String(Math.round(progress.volume * 100));
-  $("opt-touch").textContent = progress.touchScheme === "hold" ? "Tap + hold" : "Walk/Warmth buttons";
+  $("opt-touch").textContent = progress.touchScheme === "hold" ? "Tap + drag" : "Walk/Warmth buttons";
   const r = $("opt-reset");
   r.classList.toggle("armed", resetArmed !== 0);
   r.textContent = resetArmed !== 0 ? "Tap again to erase" : "Erase";

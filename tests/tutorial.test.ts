@@ -200,8 +200,8 @@ describe("tap and hold tutorial", () => {
     expect(solve(level, 2_000_000, session.state).solution).not.toBeNull();
   });
 
-  it("has hints for the hold scheme", () => {
+  it("has hints for the drag scheme", () => {
     const s = new Session(level);
-    expect(hintFor(level, s.state, "walk", "hold")).toMatch(/hold/i);
+    expect(hintFor(level, s.state, "walk", "hold")).toMatch(/drag/i);
   });
 });
