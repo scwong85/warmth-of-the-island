@@ -97,7 +97,7 @@ describe("interpretKey", () => {
   });
 });
 
-import { DRAG_PX, HOLD_SLOP_PX, PressGesture, mouseAction, pointerAction, toggleMode } from "../src/ui/pointer.ts";
+import { DRAG_PX, HOLD_SLOP_PX, PressGesture, dragDirection, mouseAction, pointerAction, toggleMode } from "../src/ui/pointer.ts";
 
 describe("pointerAction", () => {
   it("left click or tap follows the mode", () => {
@@ -140,7 +140,7 @@ describe("PressGesture", () => {
     expect(make().up()).toEqual({ kind: "tap" });
   });
 
-  it("dragging toward the keeper takes and away gives, once far enough", () => {
+  it("dragging a tile toward the keeper takes; dragging away does nothing, once far enough", () => {
     const toward = make();
     toward.move(100 - DRAG_PX + 1, 100);
     expect(toward.dragIntent).toBeNull();
@@ -149,7 +149,7 @@ describe("PressGesture", () => {
     const away = make();
     away.move(100 + DRAG_PX, 100);
     expect(away.dragging).toBe(true);
-    expect(away.up()).toEqual({ kind: "warm", intent: "give" });
+    expect(away.up()).toBeNull();
   });
 
   it("dragging back cancels, a short drag does nothing, and a sideways drag does nothing", () => {
@@ -175,7 +175,21 @@ describe("PressGesture", () => {
   it("follows a diagonal axis", () => {
     const d = Math.SQRT1_2;
     const g = make({ x: d, y: d });
-    g.move(100 + 30, 100 + 30);
-    expect(g.up()).toEqual({ kind: "warm", intent: "give" });
+    g.move(100 - 30, 100 - 30);
+    expect(g.up()).toEqual({ kind: "warm", intent: "take" });
+  });
+});
+
+describe("dragDirection (give: drag from the keeper onto a tile)", () => {
+  const vecs = [0, 1, 2, 3, 4, 5].map((d) => ({ dir: d as 0 | 1 | 2 | 3 | 4 | 5, x: Math.cos((d * Math.PI) / 3), y: -Math.sin((d * Math.PI) / 3) }));
+  it("picks the neighbour the drag points at once it is long enough", () => {
+    expect(dragDirection(DRAG_PX - 1, 0, vecs)).toBeNull();
+    expect(dragDirection(DRAG_PX, 0, vecs)).toBe(0);
+    expect(dragDirection(-40, 0, vecs)).toBe(3);
+    expect(dragDirection(40 * Math.cos(Math.PI / 3), -40 * Math.sin(Math.PI / 3), vecs)).toBe(1);
+  });
+  it("does nothing when the drag points between tiles", () => {
+    const a = Math.PI / 6; // exactly between direction 0 and 1
+    expect(dragDirection(40 * Math.cos(a), -40 * Math.sin(a), vecs)).toBeNull();
   });
 });

@@ -41,3 +41,6 @@ Research on our own levels (optimal solutions of levels 1 to 10, 233 actions): t
 
 ### Update: drag instead of hold
 Press-and-hold timing (350 ms to take, 700 ms to give) was easy to misjudge on a real phone. Touch now uses tap = walk or push, drag toward the keeper = take, drag away = give. The hold ring is gone. The classic Walk/Warmth buttons remain an option.
+
+### Update: give starts on the keeper
+Taking is unchanged (drag a tile toward the keeper). Giving now starts on the keeper and drags onto the tile that should receive the warmth, instead of dragging the target tile away. The same applies to the right mouse button. `dragDirection` in src/ui/pointer.ts picks the tile; a press on the keeper that does not move still explains "that is you".

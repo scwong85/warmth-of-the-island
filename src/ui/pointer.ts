@@ -1,8 +1,9 @@
+import type { Dir } from "../rules/hex.ts";
 /** Walk: a tap moves or pushes. Warmth: a tap takes or gives. Touch needs the mode; a mouse does not. */
 export type Mode = "walk" | "warmth" | "take" | "give";
 /**
  * mouse  left-click walks, right-click takes, middle-click gives (drag with the right button works like touch).
- * hold   touch with tap = walk or push, drag toward the keeper = take, drag away = give (no timing involved).
+ * hold   touch with tap = walk or push, drag a tile toward the keeper = take, drag from the keeper onto a tile = give (no timing involved).
  * touch  touch with the classic Walk/Warmth buttons (Warmth splits into Take and Give when the stone holds more than one).
  */
 export type Input = "mouse" | "hold" | "touch";
@@ -43,7 +44,8 @@ export type PressResult = { kind: "tap" } | { kind: "warm"; intent: Warm } | nul
 
 /**
  * One press on a neighbouring tile. A lift without a drag is a tap (walk or push; for the right mouse button, take).
- * Dragging toward the keeper takes, dragging away from the keeper gives, and dragging back cancels.
+ * Dragging toward the keeper takes; dragging away or sideways does nothing, and dragging back cancels.
+ * Giving is the other direction: start on the keeper and drag onto a neighbouring tile (see `dragDirection`).
  * There is no hold: how long a press lasts never matters. Pure, so it can be tested without a browser.
  */
 export class PressGesture {
@@ -77,9 +79,9 @@ export class PressGesture {
   }
 
   /** What releasing now would do as a drag. Dragging back toward the start cancels it. */
-  get dragIntent(): Warm | null {
-    if (!this.drag || Math.abs(this.along) < DRAG_PX || Math.abs(this.along) < Math.abs(this.across)) return null;
-    return this.along < 0 ? "take" : "give";
+  get dragIntent(): "take" | null {
+    if (!this.drag || this.along > -DRAG_PX || Math.abs(this.along) < Math.abs(this.across)) return null;
+    return "take";
   }
 
   /** Finger lifted. */
@@ -90,4 +92,24 @@ export class PressGesture {
     }
     return { kind: "tap" };
   }
+}
+
+/**
+ * Giving: the press starts on the keeper and drags onto a neighbouring tile. `vecs` are unit vectors on screen from the
+ * keeper to each neighbouring tile. Returns the direction of the tile the drag points at, or null while the drag is
+ * too short or points between tiles.
+ */
+export function dragDirection(dx: number, dy: number, vecs: { dir: Dir; x: number; y: number }[]): Dir | null {
+  const len = Math.hypot(dx, dy);
+  if (len < DRAG_PX) return null;
+  let best: Dir | null = null;
+  let bestCos = 0.9; // within about 26 degrees of a tile, so a drag between two tiles does nothing
+  for (const v of vecs) {
+    const cos = (dx * v.x + dy * v.y) / len;
+    if (cos > bestCos) {
+      bestCos = cos;
+      best = v.dir;
+    }
+  }
+  return best;
 }

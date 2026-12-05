@@ -11,9 +11,9 @@ export function howTo(what: "take" | "give", input: Input): string {
         : "press Take, then tap a tile";
   }
   return input === "mouse"
-    ? "middle-click a tile, or drag away with the right button"
+    ? "middle-click a tile, or right-drag from yourself onto it"
     : input === "hold"
-      ? "drag a tile away from you"
+      ? "drag from yourself onto a tile"
       : "press Give, then tap a tile";
 }
 

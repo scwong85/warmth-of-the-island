@@ -133,17 +133,17 @@ async function desktop(browser, steps, steps2) {
   await page.mouse.click(ne.x, ne.y, { button: "right" });
   check((await page.textContent("#stone-text")).includes("GIVE"), "desktop: right-click should take warmth");
   check((await page.locator(".orb").count()) > 0, "desktop: taking warmth should show the flying orb");
-  // right-button drag: away from the keeper gives, toward takes
+  // right-button drag: from the keeper onto a tile gives, a tile toward the keeper takes
   const selfAt = await at(() => window.__game.self());
   const sw2 = await at(() => window.__game.neighbor(4));
   const awayX = sw2.x + (sw2.x - selfAt.x) * 0.5;
   const awayY = sw2.y + (sw2.y - selfAt.y) * 0.5;
-  await page.mouse.move(sw2.x, sw2.y);
+  await page.mouse.move(selfAt.x, selfAt.y);
   await page.mouse.down({ button: "right" });
-  await page.mouse.move(awayX, awayY, { steps: 6 });
+  await page.mouse.move(selfAt.x + (sw2.x - selfAt.x) * 0.9, selfAt.y + (sw2.y - selfAt.y) * 0.9, { steps: 6 });
   check(await page.isVisible(".dragpill.show"), "desktop: dragging should show the pill");
   await page.mouse.up({ button: "right" });
-  check((await page.textContent("#stone-text")).includes("TAKE"), "desktop: right-drag away should give");
+  check((await page.textContent("#stone-text")).includes("TAKE"), "desktop: right-drag from the keeper onto a tile should give");
   await page.mouse.move(sw2.x, sw2.y);
   await page.mouse.down({ button: "right" });
   await page.mouse.move(sw2.x - (awayX - sw2.x), sw2.y - (awayY - sw2.y), { steps: 6 });
@@ -311,9 +311,11 @@ function touchTools(client, page) {
   const drag = async (d, away, label) => {
     const me = await page.evaluate(() => window.__game.self());
     const p = await at(d);
+    // away = give: press yourself and drag onto the tile. Otherwise: press the tile and drag it toward yourself (take).
+    const from = away ? me : p;
     const k = away ? 1 : -1;
-    await send("touchStart", p);
-    for (let i = 1; i <= 6; i++) { await send("touchMove", { x: p.x + k * (p.x - me.x) * 0.15 * i, y: p.y + k * (p.y - me.y) * 0.15 * i }); await page.waitForTimeout(16); }
+    await send("touchStart", from);
+    for (let i = 1; i <= 6; i++) { await send("touchMove", { x: from.x + k * (p.x - me.x) * 0.15 * i, y: from.y + k * (p.y - me.y) * 0.15 * i }); await page.waitForTimeout(16); }
     if (label) check(await page.isVisible(".dragpill.show"), `${label}: dragging should show the pill`);
     await send("touchEnd");
     await page.waitForTimeout(200);
@@ -364,7 +366,7 @@ async function holdPhone(browser, steps) {
   await context.close();
 }
 
-/** A warmstone of two (?capacity=2, test only): drag toward takes, drag away gives, a partial give keeps one unit. */
+/** A warmstone of two (?capacity=2, test only): drag a tile toward you takes, drag from you onto a tile gives, a partial give keeps one unit. */
 async function multiPhone(browser) {
   const label = "iPhone 13 landscape (two-warmth stone)";
   const { context, page } = await open(browser, { ...devices["iPhone 13 landscape"] }, label, PAGE_URL.replace("?test", "?test&capacity=2"));

@@ -69,15 +69,15 @@ export function hintFor(level: Level, state: GameState, mode: Mode, input: Input
   const multi = level.capacity > 1;
   if (input === "hold") {
     if (multi) {
-      return `Your warmstone holds ${level.capacity} units (${state.carried} now). Tap to walk. Drag a tile toward you to take warmth, away from you to give it.`;
+      return `Your warmstone holds ${level.capacity} units (${state.carried} now). Tap to walk. Drag a tile toward you to take warmth; drag from yourself onto a tile to give it.`;
     }
     return state.carried > 0
-      ? "Step 2 of 2: your warmstone is full. Drag a tile next to you away from you to give it the warmth: it gets warmer and melts."
-      : "Tap to walk and push. To freeze ice: drag a tile next to you toward you to take its warmth (step 1), then drag another tile away from you to give it away (step 2).";
+      ? "Step 2 of 2: your warmstone is full. Drag from yourself onto a tile next to you to give it the warmth: it gets warmer and melts."
+      : "Tap to walk and push. To freeze ice: drag a tile next to you toward you to take its warmth (step 1), then drag from yourself onto another tile to give it away (step 2).";
   }
   if (input === "mouse") {
     if (multi) {
-      return `Your warmstone holds ${level.capacity} units (${state.carried} now). Left-click walks, right-click takes warmth, middle-click gives it. Right-drag toward you takes, away gives.`;
+      return `Your warmstone holds ${level.capacity} units (${state.carried} now). Left-click walks, right-click takes warmth, middle-click gives it. Right-drag a tile toward you takes; right-drag from yourself onto a tile gives.`;
     }
     return state.carried > 0
       ? "Step 2 of 2: your warmstone is full. Middle-click another tile next to you to give it the warmth: it gets warmer and melts."

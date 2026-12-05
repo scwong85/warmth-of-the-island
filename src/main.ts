@@ -7,7 +7,7 @@ import { BoardView } from "./render/board.ts";
 import { loadAssets, type Assets } from "./render/assets.ts";
 import { interpretKey } from "./ui/keys.ts";
 import { refusalText, SELF_TILE, TOO_FAR } from "./ui/messages.ts";
-import { PressGesture, mouseAction, pointerAction, type Input, type Intent, type Mode } from "./ui/pointer.ts";
+import { PressGesture, dragDirection, mouseAction, pointerAction, type Input, type Intent, type Mode } from "./ui/pointer.ts";
 import { hintFor, previewOne, type TilePreview } from "./ui/preview.ts";
 import { Music } from "./ui/music.ts";
 import { Progress, type Store } from "./ui/progress.ts";
@@ -132,7 +132,7 @@ function tileFor(dir: Dir): number {
 type Badge = "L" | "R" | "M";
 /** The little key on a marker: a mouse button letter, or for a finger the gesture (tap, drag in, drag out). */
 const badge = (k: Badge) => {
-  const word = { L: "tap", R: "drag in", M: "drag out" }[k];
+  const word = { L: "tap", R: "drag in", M: "drag from you" }[k];
   return input === "hold" ? `<i class="k word ${k}">${word}</i>` : `<i class="k ${k}">${k}</i>`;
 };
 
@@ -181,13 +181,13 @@ function refresh(): void {
   $("warmth-sub").textContent = full ? "give" : "take";
   const holdUi = input === "hold";
   const keys = holdUi ? ["tap", "in", "out"] : ["L", "R", "M"];
-  const names = holdUi ? ["Tap", "Drag toward you", "Drag away"] : ["Left-click", "Right-click", "Middle-click"];
+  const names = holdUi ? ["Tap", "Drag toward you", "Drag from you"] : ["Left-click", "Right-click", "Middle-click"];
   (["l", "r", "m"] as const).forEach((id, n) => {
     $(`mh-${id}-key`).textContent = keys[n]!;
     $(`mh-${id}-key`).classList.toggle("word", holdUi);
     $(`mh-${id}-name`).textContent = names[n]!;
   });
-  $("mh-drag").textContent = holdUi ? "" : "Right-drag toward you to take, away to give";
+  $("mh-drag").textContent = holdUi ? "" : "Right-drag a tile toward you to take; right-drag from yourself onto a tile to give";
   ($("undo") as HTMLButtonElement).disabled = tut || session.moves === 0;
   ($("restart") as HTMLButtonElement).disabled = tut || session.moves === 0;
 
@@ -344,7 +344,7 @@ function nudgeTutorial(tile: number): void {
           ? "Tap the glowing tile to continue."
           : w.type === "take"
             ? "Put a finger on the glowing tile and drag it toward you to continue."
-            : "Put a finger on the glowing tile and drag it away from you to continue.";
+            : "Put a finger on yourself and drag onto the glowing tile to continue.";
     } else if (input === "mouse") {
       const click = w.type === "move" ? "Left-click" : w.type === "take" ? "Right-click" : "Middle-click";
       text = tile === tileFor(w.dir) ? `Use ${click.toLowerCase()} on the glowing tile to continue.` : `${click} the glowing tile to continue.`;
@@ -516,10 +516,17 @@ dragPill.className = "dragpill";
 overlay.appendChild(dragPill);
 interface Press {
   id: number;
-  dir: Dir;
+  /** "take": pressed a neighbouring tile. "give": pressed the keeper, to drag onto a neighbouring tile. */
+  kind: "take" | "give";
+  dir: Dir | null;
   tile: number;
   gesture: PressGesture;
   mouse: boolean;
+  x0: number;
+  y0: number;
+  x: number;
+  y: number;
+  vecs: { dir: Dir; x: number; y: number }[];
 }
 let press: Press | null = null;
 
@@ -528,19 +535,30 @@ function pressEnd(): void {
   dragPill.classList.remove("show", "take", "give");
 }
 
-/** A press went down on a neighbouring tile. Touch: tap walks, drag toward takes, drag away gives. Right mouse button: click takes, drag does either. */
+/**
+ * A press went down. On a neighbouring tile: touch tap walks, dragging it toward the keeper takes; the right mouse button
+ * clicks to take or drags toward the keeper. On the keeper: dragging onto a neighbouring tile gives it warmth.
+ */
 function pressStart(e: PointerEvent, tile: number, mouse: boolean): void {
   pressEnd();
   if (session.won || tile < 0) return;
   const dir = dirTo(tile);
-  if (tile === session.state.player) return refuse(tile, SELF_TILE);
-  if (dir === null) return refuse(tile, TOO_FAR);
+  const give = tile === session.state.player;
+  if (!give && dir === null) return refuse(tile, TOO_FAR);
   const from = view.tileToClient(session.state.player);
-  const to = view.tileToClient(tile);
+  const vecs: Press["vecs"] = [];
+  for (const d of DIRS) {
+    const n = level.neighbors[session.state.player]![d]!;
+    if (n < 0) continue;
+    const p = view.tileToClient(n);
+    const l = Math.hypot(p.x - from.x, p.y - from.y) || 1;
+    vecs.push({ dir: d, x: (p.x - from.x) / l, y: (p.y - from.y) / l });
+  }
+  const to = give ? from : view.tileToClient(tile);
   const len = Math.hypot(to.x - from.x, to.y - from.y) || 1;
-  const gesture = new PressGesture({ axis: { x: (to.x - from.x) / len, y: (to.y - from.y) / len } });
+  const gesture = new PressGesture({ axis: give ? { x: 1, y: 0 } : { x: (to.x - from.x) / len, y: (to.y - from.y) / len } });
   gesture.down(e.clientX, e.clientY);
-  press = { id: e.pointerId, dir, tile, gesture, mouse };
+  press = { id: e.pointerId, kind: give ? "give" : "take", dir, tile, gesture, mouse, x0: e.clientX, y0: e.clientY, x: e.clientX, y: e.clientY, vecs };
   try {
     canvas.setPointerCapture(e.pointerId);
   } catch {
@@ -558,9 +576,19 @@ function placePill(tile: number): void {
 function pressMove(e: PointerEvent): void {
   if (!press || e.pointerId !== press.id) return;
   press.gesture.move(e.clientX, e.clientY);
+  press.x = e.clientX;
+  press.y = e.clientY;
   if (!press.gesture.dragging) return;
+  if (press.kind === "give") {
+    const dir = dragDirection(press.x - press.x0, press.y - press.y0, press.vecs);
+    const target = dir === null ? -1 : level.neighbors[session.state.player]![dir]!;
+    dragPill.textContent = dir === null ? "Drag from yourself onto a tile to give it warmth" : "Release to give";
+    dragPill.className = `dragpill show ${dir === null ? "" : "give"}`;
+    placePill(target >= 0 ? target : press.tile);
+    return;
+  }
   const intent = press.gesture.dragIntent;
-  dragPill.textContent = intent === "take" ? "Release to take" : intent === "give" ? "Release to give" : "Toward you takes, away gives";
+  dragPill.textContent = intent === "take" ? "Release to take" : "Drag the tile toward you to take its warmth";
   dragPill.className = `dragpill show ${intent ?? ""}`;
   placePill(press.tile);
 }
@@ -592,7 +620,15 @@ function bindCanvas(c: HTMLCanvasElement): void {
     const was = press;
     const result = was.gesture.up();
     pressEnd();
-    if (!result) return;
+    if (was.kind === "give") {
+      if (!was.gesture.dragging) return void refuse(was.tile, SELF_TILE); // a press on yourself that went nowhere: explain
+      const dir = dragDirection(was.x - was.x0, was.y - was.y0, was.vecs);
+      if (dir === null) return;
+      navigator.vibrate?.(12);
+      act("give", dir);
+      return;
+    }
+    if (!result || was.dir === null) return;
     if (result.kind === "tap") act(was.mouse ? "take" : "move", was.dir);
     else {
       navigator.vibrate?.(12);
