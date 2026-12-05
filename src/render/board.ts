@@ -1,6 +1,6 @@
 import * as THREE from "three";
 import type { GameState, Level } from "../rules/types.ts";
-import { gatesOpen, temperature } from "../rules/warmth.ts";
+import { gatesOpen, hearthLit, temperature } from "../rules/warmth.ts";
 import type { AssetName } from "./asset-names.ts";
 import type { Assets } from "./assets.ts";
 
@@ -36,6 +36,8 @@ interface TileView {
   plateOff?: THREE.Object3D;
   plateOn?: THREE.Object3D;
   gate?: THREE.Object3D;
+  hearthOff?: THREE.Object3D;
+  hearthOn?: THREE.Object3D;
 }
 
 /** What a tile should look like in a given state. Land never changes. */
@@ -121,6 +123,10 @@ export class BoardView {
         view.plateOn = prop("plate_on");
       }
       if (kind === "gate") view.gate = prop("gate");
+      if (kind === "hearth") {
+        view.hearthOff = prop("hearth");
+        view.hearthOn = prop("hearth_on");
+      }
       this.scene.add(group);
       this.tiles.push(view);
     });
@@ -248,6 +254,11 @@ export class BoardView {
         const pressed = state.objects.some((o) => o.tile === i);
         tile.plateOn.visible = pressed;
         tile.plateOff!.visible = !pressed;
+      }
+      if (tile.hearthOn) {
+        const lit = hearthLit(state, i);
+        tile.hearthOn.visible = lit;
+        tile.hearthOff!.visible = !lit;
       }
       const look = lookFor(L, state, i);
       if (look !== tile.shown || snap) {

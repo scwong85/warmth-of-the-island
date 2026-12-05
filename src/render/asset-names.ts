@@ -11,6 +11,8 @@ export const ASSET_NAMES = [
   "plate",
   "plate_on",
   "gate",
+  "hearth",
+  "hearth_on",
   "sled",
   "warmstone",
   "keeper",

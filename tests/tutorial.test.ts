@@ -5,7 +5,7 @@ import { REFUSAL_TEXT } from "../src/ui/messages.ts";
 import { LEVEL_DEFS } from "../src/levels.ts";
 import { hintFor, previewActions } from "../src/ui/preview.ts";
 import { Session } from "../src/ui/session.ts";
-import { LEVEL1_TUTORIAL, LEVEL1_TUTORIAL_HOLD, LEVEL1_TUTORIAL_MOUSE, LEVEL2_INTRO, LEVEL3_INTRO, LEVEL4_INTRO, LEVEL7_INTRO, LEVEL8_INTRO, LEVEL12_INTRO, Tutorial, level11Tutorial, tutorialFor } from "../src/ui/tutorial.ts";
+import { LEVEL1_TUTORIAL, LEVEL1_TUTORIAL_HOLD, LEVEL1_TUTORIAL_MOUSE, LEVEL2_INTRO, LEVEL3_INTRO, LEVEL4_INTRO, LEVEL7_INTRO, LEVEL8_INTRO, LEVEL12_INTRO, LEVEL14_INTRO, Tutorial, level11Tutorial, tutorialFor } from "../src/ui/tutorial.ts";
 
 const level = loadLevel(level1Def as LevelDef);
 
@@ -38,6 +38,8 @@ describe("level 11 tutorial (stone of two)", () => {
   it("is registered for level 11 and 12", () => {
     expect(tutorialFor("level11", "mouse")).toEqual(level11Tutorial("mouse"));
     expect(tutorialFor("level12")).toBe(LEVEL12_INTRO);
+    expect(tutorialFor("level14")).toBe(LEVEL14_INTRO);
+    for (const s of LEVEL14_INTRO) expect(s.text.length).toBeLessThanOrEqual(190);
   });
 });
 

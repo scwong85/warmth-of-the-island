@@ -8,9 +8,10 @@ export type Season = "winter";
  * water  carries by temperature (thick ice, thin ice, open water).
  * rock   an obstacle: nothing can stand on it or be pushed onto it.
  * plate  like land, and it presses down when an object (not the player) stands on it.
- * gate   a barrier like rock, but it opens while every plate has an object on it.
+ * gate   a barrier like rock, but it opens while every plate has an object on it and every hearth is lit.
+ * hearth like land, but cold at the start (offset -1 or -2): give it warmth to light it. It cannot give warmth back.
  */
-export type TileKind = "land" | "water" | "rock" | "plate" | "gate";
+export type TileKind = "land" | "water" | "rock" | "plate" | "gate" | "hearth";
 /** A stove is heavy (needs thick ice). A crate is light (thin ice carries it too). */
 export type ObjectType = "stove" | "crate";
 
@@ -52,6 +53,7 @@ export interface Level {
   /** Tiles of kind plate and gate, so the rules need not scan every tile. */
   plates: number[];
   gates: number[];
+  hearths: number[];
   initial: GameState;
 }
 
@@ -66,7 +68,7 @@ export interface GameState {
   player: number;
   /** Warmth held in the warmstone, 0..level.capacity. */
   carried: number;
-  /** Per-tile temperature offset in -1..1. Only water tiles may leave 0. */
+  /** Per-tile temperature offset in -1..1. Only water tiles and hearths (cold, -2..-1) may leave 0. */
   offsets: number[];
   objects: GameObject[];
 }

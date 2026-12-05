@@ -47,3 +47,9 @@ Found with a hill-climb generator whose score is "capacity 2 saves a lot versus 
 - **Level 11, A Bigger Stone** (par 15, 2 shortest plans): two strait tiles to freeze and nowhere near to dump warmth. The shortest solution takes from both tiles and never gives. Guided tutorial (walk, take, step on the ice, take again), with Take/Walk button steps for classic touch.
 - **Level 12, Two at Once** (par 21, 28 plans): a three-tile strait with the dump pools far away. Intro card about the long hold (give).
 - **Level 13, Warm Hands** (par 23, 52 plans): the same idea with boulders in the way. No intro.
+
+## Hearth levels (capacity 2)
+The hearth is a cold tile (offset -1 or -2) that only takes warmth. Lit at 0, it opens every gate that has no plate left to press. Because offsets must sum to zero, each cold hearth is balanced by an open-water tile (+1): the pond that feeds the fire.
+- **Level 14, The Cold Hearth** (par 12, 2 plans): the first hearth. The open-water strait takes two takes to freeze, then one give lights the hearth while the other unit stays in the stone. Intro card.
+- **Level 15, Two Fires** (par 19, 6 plans): two hearths and two open-water tiles. Both fires must burn before the gate opens.
+Honest note: giving one while keeping one is a shortcut here (the shortest solution saves 1 to 2 actions over never giving from a full stone), not strictly forced. The hearth does force a give, because the gate cannot open otherwise.

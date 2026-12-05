@@ -171,7 +171,7 @@ async function desktop(browser, steps, steps2) {
   await page.waitForTimeout(1000);
   await page.click("#win-next");
   await page.waitForTimeout(500);
-  check((await page.textContent("#lvl-num")) === "Level 2 of 13", "desktop: next level button should open level 2");
+  check((await page.textContent("#lvl-num")) === "Level 2 of 15", "desktop: next level button should open level 2");
   check((await page.evaluate(() => window.__game.levelId())) === "level2", "desktop: level 2 should be loaded");
   check((await page.textContent("#coach-title")) === "A longer crossing", "desktop: level 2 intro should show");
   await page.screenshot({ path: path.join(OUT, "m3-level2-intro.png") });
@@ -196,7 +196,7 @@ async function desktop(browser, steps, steps2) {
   await page.click("#splash-play");
   check((await page.evaluate(() => window.__game.screen())) === "menu", "desktop: Play should open the level menu");
   check((await page.locator(".lvl.star").count()) === 2, "desktop: both levels should show a star after perfect runs");
-  check((await page.locator(".lvl:disabled").count()) === 10, "desktop: only levels 4 to 13 should be locked after finishing two");
+  check((await page.locator(".lvl:disabled").count()) === 12, "desktop: only levels 4 to 15 should be locked after finishing two");
   await page.screenshot({ path: path.join(OUT, "m3-menu-done.png") });
   await page.click('.lvl[data-index="1"]');
   await page.waitForTimeout(400);
@@ -211,7 +211,7 @@ async function desktop(browser, steps, steps2) {
   await page.click("#opt-reset");
   await page.click("#opt-close");
   check(!(await page.isVisible("#options")), "desktop: Done should close the options");
-  check((await page.locator(".lvl:disabled").count()) === 12, "desktop: erasing progress should lock levels 2 to 13 again");
+  check((await page.locator(".lvl:disabled").count()) === 14, "desktop: erasing progress should lock levels 2 to 15 again");
   check((await page.locator(".lvl.done").count()) === 0, "desktop: erasing progress should clear the scores");
   await context.close();
 }
@@ -284,7 +284,7 @@ async function phone(browser, deviceName, steps, steps2, shot) {
   check((await page.$eval('.lvl[data-index="1"]', (b) => !b.disabled)), `${label}: level 2 should be open after finishing level 1`);
   await page.tap('.lvl[data-index="1"]');
   await page.waitForTimeout(500);
-  check((await page.textContent("#lvl-num")) === "Level 2 of 13", `${label}: the level 2 card should open level 2`);
+  check((await page.textContent("#lvl-num")) === "Level 2 of 15", `${label}: the level 2 card should open level 2`);
   check((await page.textContent("#coach-title")) === "A longer crossing", `${label}: level 2 intro should show`);
   await page.tap("#coach-next");
   await checkBoard(page, `${label} level 2`, vp);
@@ -423,6 +423,28 @@ async function level11Phone(browser) {
   await context.close();
 }
 
+/** Level 14 on desktop with keys: the hearth must be lit with a give before the gate lets the stove through. */
+async function hearthLevel(browser, steps) {
+  const label = "desktop (level 14, hearth)";
+  const { context, page } = await open(browser, { viewport: { width: 1100, height: 700 } }, label, PAGE_URL.replace("level=1", "level=14"));
+  check((await page.textContent("#coach-title")) === "A cold hearth", `${label}: intro should show`);
+  await page.click("#coach-next");
+  await page.screenshot({ path: path.join(OUT, "m3-hearth-cold.png") });
+  await page.keyboard.press("Alt+D"); // nothing to give yet: refused with a reason
+  check((await movesOf(page)) === 0, `${label}: an empty stone cannot give`);
+  let lit = false;
+  for (let i = 0; i < steps.length; i++) {
+    const [type, dir] = steps[i];
+    await page.keyboard.press(keyFor(type, LETTER[dir]));
+    await page.waitForTimeout(60);
+    if (type === "give" && !lit) { lit = true; await page.waitForTimeout(400); await page.screenshot({ path: path.join(OUT, "m3-hearth-lit.png") }); }
+  }
+  await page.waitForTimeout(1000);
+  check((await movesOf(page)) === steps.length, `${label}: moves should be ${steps.length}, got ${await movesOf(page)}`);
+  check(await page.isVisible("#win"), `${label}: win panel should show`);
+  await context.close();
+}
+
 async function screens(browser) {
   const label = "screens";
   const context = await browser.newContext({ ...devices["iPhone 13 landscape"] });
@@ -511,6 +533,7 @@ async function main() {
     await holdPhone(browser, steps);
     await multiPhone(browser);
     await level11Phone(browser);
+    await hearthLevel(browser, solution("levels/level14.json"));
     await screens(browser);
     await portrait(browser);
   } finally {

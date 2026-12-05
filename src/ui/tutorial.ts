@@ -175,6 +175,16 @@ export const LEVEL1_TUTORIAL_HOLD: TutorialStep[] = LEVEL1_TUTORIAL.filter((s) =
   }
 });
 
+/** Level 14 brings in the hearth: a cold tile that only takes warmth and opens the gate once lit. */
+export const LEVEL14_INTRO: TutorialStep[] = [
+  {
+    title: "A cold hearth",
+    text: "The gate stays shut until the hearth is lit. Give the hearth one warmth and it burns for good. It keeps what you give it, so you cannot take warmth back out of it.",
+    guides: [{ kind: "goal" }],
+    wait: { kind: "ack" },
+  },
+];
+
 /** Level 12 has no scripted moves: it only says what the longer hold is for. */
 export const LEVEL12_INTRO: TutorialStep[] = [
   {
@@ -241,6 +251,7 @@ export function tutorialFor(levelId: string, input: Input = "touch"): TutorialSt
   if (levelId === "level8") return LEVEL8_INTRO;
   if (levelId === "level11") return level11Tutorial(input);
   if (levelId === "level12") return LEVEL12_INTRO;
+  if (levelId === "level14") return LEVEL14_INTRO;
   return null;
 }
 

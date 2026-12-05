@@ -25,7 +25,13 @@ export function lookName(level: Level, state: GameState, tile: number): string {
 export function previewOne(level: Level, state: GameState, dir: Dir, type: "move" | "take" | "give"): TilePreview | null {
   const tile = level.neighbors[state.player]![dir]!;
   if (tile < 0 || level.tileKinds[tile] === "rock") return null; // a boulder is obvious; a marker would only add noise
-  if (type !== "move" && level.tileKinds[tile] !== "water") return null; // land has no warmth to move
+  const kind = level.tileKinds[tile];
+  if (type === "give" && kind === "hearth") {
+    const next = step(level, state, { type, dir });
+    return next ? { dir, tile, kind: "give", effect: "lit" } : { dir, tile, kind: "blocked", reason: explainRefusal(level, state, { type, dir })! };
+  }
+  if (type === "take" && kind === "hearth") return null; // nothing to take from a hearth
+  if (type !== "move" && kind !== "water") return null; // land has no warmth to move
   const next = step(level, state, { type, dir });
   if (!next) return { dir, tile, kind: "blocked", reason: explainRefusal(level, state, { type, dir })! };
   if (type === "move") return { dir, tile, kind: state.objects.some((o) => o.tile === tile) ? "push" : "walk" };

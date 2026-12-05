@@ -33,13 +33,15 @@ export function refusalText(reason: Refusal, thing = "stove", input: Input = "to
     stone_full: `Your warmstone is full. Give its warmth to another tile first: ${howTo("give", input)}.`,
     stone_empty: `Your warmstone is empty. Take warmth from a tile first: ${howTo("take", input)}.`,
     not_water: "Land has no warmth to move. Use an ice or water tile.",
+    hearth_take: "A hearth keeps the warmth you give it. Take warmth from ice or water instead.",
+    hearth_lit: "The hearth is already lit. Keep your warmth for something else.",
     take_min: "This ice is already as thick as it gets. There is no warmth left to take.",
     give_max: "This tile is already open water. It cannot take any more warmth.",
     melt_object: `${the} is standing on this ice. Warming it would melt it.`,
     rock: "A boulder blocks that tile. Walk around it.",
-    gate_closed: "The gate is shut. Push an object onto every stone plate to open it.",
+    gate_closed: "The gate is shut. Cover every stone plate with an object and light every hearth to open it.",
     push_rock: `A boulder is behind the ${thing}. It cannot go that way.`,
-    push_gate: `The gate behind the ${thing} is shut. Open it by pressing every plate first.`,
+    push_gate: `The gate behind the ${thing} is shut. Open it by pressing every plate and lighting every hearth first.`,
     gate_closes: `Moving the ${thing} off its plate would shut the gate on whatever is standing in it.`,
     unstable: "That would leave something with nothing to stand on.",
   };
@@ -47,7 +49,7 @@ export function refusalText(reason: Refusal, thing = "stove", input: Input = "to
 }
 
 export const REFUSAL_TEXT: Record<Refusal, string> = Object.fromEntries(
-  (["no_tile","sink_player","push_edge","push_blocked","push_thin","push_water","stone_full","stone_empty","not_water","take_min","give_max","melt_object","rock","gate_closed","push_rock","push_gate","gate_closes","unstable"] as Refusal[])
+  (["no_tile","sink_player","push_edge","push_blocked","push_thin","push_water","stone_full","stone_empty","not_water","hearth_take","hearth_lit","take_min","give_max","melt_object","rock","gate_closed","push_rock","push_gate","gate_closes","unstable"] as Refusal[])
     .map((r) => [r, refusalText(r)]),
 ) as Record<Refusal, string>;
 

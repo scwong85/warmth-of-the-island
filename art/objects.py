@@ -126,6 +126,26 @@ def gate():
     return export(b.finish(), "gate")
 
 
+def hearth(on):
+    """A stone fire pit set into the ground. Cold it holds dark logs; lit it burns with a flame."""
+    import math
+    reset_scene()
+    name = "hearth_on" if on else "hearth"
+    b = Builder(name, seed=30 + on)
+    b.cone(0.66, 0.62, 0.05, (0, 0, 0.025), "rock_dark", segs=10)
+    for i in range(7):
+        a = i * 2 * math.pi / 7
+        b.ico(0.17, (0.50 * math.cos(a), 0.50 * math.sin(a), 0.14), "rock", sub=1, scale=(1, 1, 0.8), jitter=0.01)
+    b.box((0.62, 0.11, 0.11), (0, 0, 0.11), "wood_dark", rot=(0, 0, 0.5))
+    b.box((0.62, 0.11, 0.11), (0, 0, 0.11), "wood_dark", rot=(0, 0, -0.5))
+    if on:
+        b.cone(0.26, 0.02, 0.55, (0, 0, 0.42), "warm_glow", segs=7)
+        b.cone(0.13, 0.01, 0.38, (0.10, 0.04, 0.34), "warm_glow", segs=6)
+    else:
+        b.cone(0.24, 0.20, 0.07, (0, 0, 0.09), "snow", segs=7)
+    return export(b.finish(), name)
+
+
 if __name__ == "__main__":
     stove()
     sled()
@@ -135,3 +155,5 @@ if __name__ == "__main__":
     plate(False)
     plate(True)
     gate()
+    hearth(False)
+    hearth(True)

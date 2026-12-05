@@ -91,6 +91,25 @@ describe("levels for the two-warmth stone", () => {
   }
 });
 
+describe("hearth levels", () => {
+  for (const id of ["level14", "level15"]) {
+    it(`${id}: the shortest solution gives warmth to a hearth, and the gate opens only then`, () => {
+      const level = loadLevel(LEVEL_DEFS.find((d) => d.id === id)!);
+      expect(level.hearths.length).toBeGreaterThan(0);
+      const sol = solve(level).solution!;
+      let s = level.initial;
+      let lit = 0;
+      for (const a of sol) {
+        const target = level.neighbors[s.player]![a.dir]!;
+        if (a.type === "give" && level.tileKinds[target] === "hearth") lit++;
+        s = step(level, s, a)!;
+      }
+      expect(lit).toBeGreaterThanOrEqual(level.hearths.length);
+      expect(isWon(level, s)).toBe(true);
+    });
+  }
+});
+
 describe("later levels take thinking, not just a short path", () => {
   for (const id of ["level9", "level10"]) {
     it(`${id}: few shortest plans and at least one first move that ruins the level`, () => {

@@ -20,9 +20,15 @@ export function totalWarmth(state: GameState): number {
 
 export type Walker = "player" | ObjectType;
 
-/** Gates are open while there is at least one plate and every plate has an object on it. */
+/** A hearth is lit once it has been given enough warmth to reach 0. */
+export function hearthLit(state: GameState, tile: number): boolean {
+  return (state.offsets[tile] ?? 0) >= 0;
+}
+
+/** Gates are open while there is at least one plate or hearth, every plate has an object on it and every hearth is lit. */
 export function gatesOpen(level: Level, state: GameState): boolean {
-  return level.plates.length > 0 && level.plates.every((p) => state.objects.some((o) => o.tile === p));
+  if (level.plates.length + level.hearths.length === 0) return false;
+  return level.plates.every((p) => state.objects.some((o) => o.tile === p)) && level.hearths.every((h) => hearthLit(state, h));
 }
 
 /**
@@ -35,6 +41,7 @@ export function supports(level: Level, state: GameState, tile: number, who: Walk
   switch (level.tileKinds[tile]) {
     case "land":
     case "plate":
+    case "hearth":
       return true;
     case "rock":
       return false;

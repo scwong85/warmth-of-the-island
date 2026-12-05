@@ -1,6 +1,6 @@
 import { DIRS, hexKey, neighbor } from "./hex.ts";
 import type { Action, GameState, Level, LevelDef } from "./types.ts";
-import { gatesOpen, supports, temperature, totalWarmth } from "./warmth.ts";
+import { gatesOpen, hearthLit, supports, temperature, totalWarmth } from "./warmth.ts";
 
 /** Build a Level from level JSON. Throws if the file breaks the warmth invariant. */
 export function loadLevel(def: LevelDef): Level {
@@ -22,6 +22,10 @@ export function loadLevel(def: LevelDef): Level {
   const offsets = def.tiles.map((t) => t.offset ?? 0);
   def.tiles.forEach((t, i) => {
     const o = offsets[i]!;
+    if (t.kind === "hearth") {
+      if (o < -2 || o > -1) throw new Error(`${def.id}: a hearth starts cold, at offset -1 or -2`);
+      return;
+    }
     if (o < -1 || o > 1) throw new Error(`${def.id}: offset ${o} out of range`);
     if (t.kind !== "water" && o !== 0) throw new Error(`${def.id}: ${t.kind} tile with an offset`);
   });
@@ -47,14 +51,15 @@ export function loadLevel(def: LevelDef): Level {
   const kinds = def.tiles.map((t) => t.kind);
   const plates = kinds.flatMap((k, i) => (k === "plate" ? [i] : []));
   const gates = kinds.flatMap((k, i) => (k === "gate" ? [i] : []));
-  if (gates.length > 0 && plates.length === 0) throw new Error(`${def.id}: a gate needs a plate`);
+  const hearths = kinds.flatMap((k, i) => (k === "hearth" ? [i] : []));
+  if (gates.length > 0 && plates.length + hearths.length === 0) throw new Error(`${def.id}: a gate needs a plate or a hearth`);
   if (kinds[initial.player] === "rock") throw new Error(`${def.id}: the player starts on a rock`);
   for (const o of initial.objects) {
     if (kinds[o.tile] === "rock" || kinds[o.tile] === "gate") throw new Error(`${def.id}: ${o.id} starts on a ${kinds[o.tile]}`);
   }
   for (const g of goals) {
     const k = kinds[at(g, "goal")];
-    if (k === "rock" || k === "gate" || k === "water") throw new Error(`${def.id}: goal of ${g.object} must be on land or a plate`);
+    if (k === "rock" || k === "gate" || k === "water" || k === "hearth") throw new Error(`${def.id}: goal of ${g.object} must be on land or a plate`);
   }
   const scenery = def.scenery ?? [];
   for (const sc of scenery) {
@@ -75,6 +80,7 @@ export function loadLevel(def: LevelDef): Level {
     scenery,
     plates,
     gates,
+    hearths,
     initial,
   };
 }
@@ -124,8 +130,13 @@ export function step(level: Level, s: GameState, a: Action): GameState | null {
       break;
     }
     case "give": {
-      if (s.carried <= 0 || level.tileKinds[target] !== "water") return null;
-      if (s.offsets[target]! >= 1) return null;
+      if (s.carried <= 0) return null;
+      if (level.tileKinds[target] === "hearth") {
+        if (hearthLit(s, target)) return null;
+      } else {
+        if (level.tileKinds[target] !== "water") return null;
+        if (s.offsets[target]! >= 1) return null;
+      }
       next = { ...s, carried: s.carried - 1, offsets: withOffset(s.offsets, target, +1) };
       break;
     }
@@ -150,6 +161,8 @@ export type Refusal =
   | "stone_full" // tried to take with a full stone
   | "stone_empty" // tried to give with an empty stone
   | "not_water" // land has no warmth to move
+  | "hearth_take" // a hearth cannot give its warmth back
+  | "hearth_lit" // the hearth is already lit
   | "take_min" // ice is already as thick as it gets
   | "give_max" // tile is already open water
   | "melt_object" // warming this tile would drop the object standing on it
@@ -185,10 +198,12 @@ export function explainRefusal(level: Level, s: GameState, a: Action): Refusal |
     }
     case "take":
       if (s.carried >= level.capacity) return "stone_full";
+      if (level.tileKinds[target] === "hearth") return "hearth_take";
       if (level.tileKinds[target] !== "water") return "not_water";
       return s.offsets[target]! <= -1 ? "take_min" : "unstable";
     case "give":
       if (s.carried <= 0) return "stone_empty";
+      if (level.tileKinds[target] === "hearth") return hearthLit(s, target) ? "hearth_lit" : "unstable";
       if (level.tileKinds[target] !== "water") return "not_water";
       if (s.offsets[target]! >= 1) return "give_max";
       return s.objects.some((o) => o.tile === target) ? "melt_object" : "unstable";

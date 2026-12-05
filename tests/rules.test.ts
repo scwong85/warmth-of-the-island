@@ -9,6 +9,7 @@ import {
   solve,
   step,
   supports,
+  gatesOpen,
   temperature,
   totalWarmth,
   DIRS,
@@ -464,5 +465,69 @@ describe("a stone that holds more than one warmth", () => {
     expect(() => lv(0)).toThrow();
     expect(() => lv(4)).toThrow();
     expect(() => lv(1, 2)).toThrow();
+  });
+});
+
+describe("hearth", () => {
+  const hearthDef = (offset: number): LevelDef => ({
+    id: "h",
+    name: "h",
+    season: "winter",
+    capacity: 2,
+    tiles: [
+      { q: 0, r: 0, kind: "land" },
+      { q: 1, r: 0, kind: "hearth", offset },
+      { q: 0, r: 1, kind: "water", offset: 1 },
+      { q: -1, r: 1, kind: "water", offset: offset === -2 ? 1 : 0 },
+      { q: 0, r: -1, kind: "land" },
+      { q: -1, r: 0, kind: "gate" },
+      { q: -2, r: 0, kind: "land" },
+    ],
+    player: { q: 0, r: 0 },
+    carried: 0,
+    objects: [{ id: "crate", type: "crate", q: 0, r: -1 }],
+    goals: [{ object: "crate", q: -2, r: 0 }],
+  });
+  const lv = (offset = -1) => loadLevel(hearthDef(offset));
+
+  it("starts cold, closes the gate, and lights when given enough warmth", () => {
+    const level = lv();
+    const hearth = T(level, 1, 0);
+    expect(level.hearths).toEqual([hearth]);
+    expect(supports(level, level.initial, hearth, "player")).toBe(true); // a hearth is solid ground
+    expect(gatesOpen(level, level.initial)).toBe(false);
+    const loaded = run(level, level.initial, [["take", 5]]);
+    const lit = run(level, loaded, [["give", 0]]);
+    expect(lit.offsets[hearth]).toBe(0);
+    expect(gatesOpen(level, lit)).toBe(true);
+    expect(totalWarmth(lit)).toBe(0);
+  });
+
+  it("refuses to take from a hearth, and to give to one that is already lit", () => {
+    const level = lv();
+    expect(explainRefusal(level, level.initial, { type: "take", dir: 0 })).toBe("hearth_take");
+    const lit = run(level, level.initial, [["take", 5], ["give", 0]]);
+    const loaded = run(level, lit, [["take", 5]]);
+    expect(explainRefusal(level, loaded, { type: "give", dir: 0 })).toBe("hearth_lit");
+    expect(step(level, loaded, { type: "give", dir: 0 })).toBeNull();
+  });
+
+  it("a hearth that needs two takes two gives before the gate opens", () => {
+    const level = lv(-2);
+    const one = run(level, level.initial, [["take", 5], ["give", 0]]);
+    expect(gatesOpen(level, one)).toBe(false);
+    const two = run(level, one, [["take", 4], ["give", 0]]);
+    expect(gatesOpen(level, two)).toBe(true);
+  });
+
+  it("rejects a warm hearth, a hearth as a goal, and a gate with nothing to open it", () => {
+    expect(() => lv(0)).toThrow();
+    const bad = hearthDef(-1);
+    bad.goals = [{ object: "crate", q: 1, r: 0 }];
+    expect(() => loadLevel(bad)).toThrow();
+    const noPlate = hearthDef(-1);
+    noPlate.tiles = noPlate.tiles.filter((t) => t.kind !== "hearth");
+    noPlate.tiles.find((t) => t.q === 0 && t.r === 1)!.offset = 0;
+    expect(() => loadLevel(noPlate)).toThrow();
   });
 });
