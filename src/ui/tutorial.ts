@@ -205,11 +205,11 @@ export const LEVEL21_INTRO: TutorialStep[] = [
   },
 ];
 
-/** Level 12 has no scripted moves: it only says that a bigger stone can give one unit and keep the other. */
+/** Level 12 has no scripted moves: it says that a bigger stone saves trips, because two tiles can be frozen before warmth is put down. */
 export const LEVEL12_INTRO: TutorialStep[] = [
   {
-    title: "Give some back",
-    text: "With a stone of two you may need to give one unit away while keeping the other. Drag a tile toward you to take; drag from yourself onto a tile to give.",
+    title: "Carry two",
+    text: "The pools that take warmth are far away. Freeze two tiles before you walk over to put the warmth down, and you save a long trip every time.",
     guides: [{ kind: "stove" }, { kind: "goal" }],
     wait: { kind: "ack" },
   },
