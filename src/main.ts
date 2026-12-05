@@ -279,8 +279,18 @@ function refresh(): void {
   renderCoach();
 }
 
+/** A tutorial made only of reading cards (a new idea, no moves to make) shows as a dialog in the middle of the board. */
+const introOnly = (): boolean => inTutorial() && tutorial!.steps.every((s) => s.wait.kind === "ack");
+
 function renderCoach(): void {
   const coach = $("coach");
+  const tip = introOnly();
+  $("tip").classList.toggle("show", tip);
+  $("tipveil").classList.toggle("show", tip);
+  if (tip) {
+    $("tip-title").textContent = tutorial!.step.title;
+    $("tip-text").textContent = tutorial!.step.text;
+  }
   const showNotice = notice !== null && performance.now() < notice.until;
   coach.classList.toggle("bad", showNotice);
   const buttons = $("coach-buttons");
@@ -289,7 +299,7 @@ function renderCoach(): void {
     $("coach-title").textContent = "Not possible";
     $("coach-text").textContent = notice!.text;
     buttons.style.display = "none";
-  } else if (inTutorial()) {
+  } else if (inTutorial() && !tip) {
     const t = tutorial!;
     const step = t.step;
     const last = t.index === t.steps.length - 1;
@@ -478,6 +488,14 @@ window.addEventListener("keydown", (e) => {
     return;
   }
   if (screen !== "game" || optionsOpen()) return;
+  if (introOnly()) {
+    // the dialog is open: Enter or Space dismisses it, nothing else acts behind it
+    if (e.code === "Enter" || e.code === "Space") {
+      e.preventDefault();
+      $("tip-ok").click();
+    }
+    return;
+  }
   const cmd = interpretKey(e);
   if (!cmd) return;
   e.preventDefault();
@@ -714,6 +732,7 @@ $("coach-next").addEventListener("click", () => {
   else refresh();
 });
 $("coach-skip").addEventListener("click", () => endTutorial(true));
+$("tip-ok").addEventListener("click", () => $("coach-next").click());
 
 /** Keep the board clear of the HUD: fit it between the left column and the buttons. */
 function fitBoard(): void {

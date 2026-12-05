@@ -145,6 +145,11 @@
 
       .card { position: absolute; inset: 0; margin: auto; width: min(380px, calc(100vw - 24px)); height: fit-content; max-height: calc(100dvh - 24px); overflow: auto; display: none; line-height: 1.45; font-size: 14px; z-index: 6; }
       .card.show { display: block; }
+      #tipveil { position: absolute; inset: 0; background: rgba(20, 28, 40, .35); z-index: 5; display: none; }
+      #tipveil.show { display: block; }
+      #tip { z-index: 7; text-align: left; }
+      #tip .step { font-size: 11px; text-transform: uppercase; letter-spacing: .05em; opacity: .65; margin-bottom: 2px; }
+      #tip-ok { background: var(--ink); color: #fff; border-color: var(--ink); font-weight: 600; width: 100%; min-height: 44px; }
       .card h2 { margin: 0 0 6px; font-size: 18px; }
       .card p { margin: 6px 0; }
       .card .row { display: flex; gap: 8px; margin-top: 10px; }
@@ -273,6 +278,14 @@
     </div>
 
     <div id="overlay"><div id="bubble"></div></div>
+
+    <div id="tipveil"></div>
+    <div id="tip" class="card panel" role="dialog" aria-labelledby="tip-title">
+      <div class="step" id="tip-step">New idea</div>
+      <h2 id="tip-title"></h2>
+      <p id="tip-text"></p>
+      <div class="row"><button id="tip-ok" type="button">Got it</button></div>
+    </div>
 
     <div id="win" class="card panel">
       <h2 id="win-title">The stove is across!</h2>

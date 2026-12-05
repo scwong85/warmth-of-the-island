@@ -173,9 +173,14 @@ async function desktop(browser, steps, steps2) {
   await page.waitForTimeout(500);
   check((await page.textContent("#lvl-num")) === "Level 2 of 15", "desktop: next level button should open level 2");
   check((await page.evaluate(() => window.__game.levelId())) === "level2", "desktop: level 2 should be loaded");
-  check((await page.textContent("#coach-title")) === "A longer crossing", "desktop: level 2 intro should show");
+  check((await page.textContent("#tip-title")) === "A longer crossing", "desktop: level 2 intro should show");
+  check(await page.isVisible("#tip"), "desktop: the intro should be a dialog in the middle");
+  const tb = await page.locator("#tip").boundingBox();
+  check(Math.abs(tb.x + tb.width / 2 - 550) < 40, "desktop: the intro dialog should be centred");
+  await page.keyboard.press("d"); // keys do nothing behind the dialog
+  check((await movesOf(page)) === 0, "desktop: nothing acts behind the intro dialog");
   await page.screenshot({ path: path.join(OUT, "m3-level2-intro.png") });
-  await page.click("#coach-next");
+  await page.click("#tip-ok");
   await checkBoard(page, "desktop level 2", page.viewportSize());
   await page.screenshot({ path: path.join(OUT, "m3-level2-start.png") });
   for (let i = 0; i < steps2.length; i++) {
@@ -285,8 +290,8 @@ async function phone(browser, deviceName, steps, steps2, shot) {
   await page.tap('.lvl[data-index="1"]');
   await page.waitForTimeout(500);
   check((await page.textContent("#lvl-num")) === "Level 2 of 15", `${label}: the level 2 card should open level 2`);
-  check((await page.textContent("#coach-title")) === "A longer crossing", `${label}: level 2 intro should show`);
-  await page.tap("#coach-next");
+  check((await page.textContent("#tip-title")) === "A longer crossing", `${label}: level 2 intro should show`);
+  await page.tap("#tip-ok");
   await checkBoard(page, `${label} level 2`, vp);
   await page.screenshot({ path: path.join(OUT, `m3-${shot}-level2.png`) });
   await playByTaps(steps2, "level 2");
@@ -427,8 +432,8 @@ async function level11Phone(browser) {
 async function hearthLevel(browser, steps) {
   const label = "desktop (level 14, hearth)";
   const { context, page } = await open(browser, { viewport: { width: 1100, height: 700 } }, label, PAGE_URL.replace("level=1", "level=14"));
-  check((await page.textContent("#coach-title")) === "A cold hearth", `${label}: intro should show`);
-  await page.click("#coach-next");
+  check((await page.textContent("#tip-title")) === "A cold hearth", `${label}: intro should show`);
+  await page.click("#tip-ok");
   await page.screenshot({ path: path.join(OUT, "m3-hearth-cold.png") });
   await page.keyboard.press("Alt+D"); // nothing to give yet: refused with a reason
   check((await movesOf(page)) === 0, `${label}: an empty stone cannot give`);
