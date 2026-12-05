@@ -103,6 +103,23 @@ describe("slide levels", () => {
   }
 });
 
+describe("deep pond levels", () => {
+  for (const id of ["level26", "level27", "level28", "level29", "level30"]) {
+    it(`${id}: has a deep pond, and a shallow pond in its place cannot be solved`, () => {
+      const def = LEVEL_DEFS.find((d) => d.id === id)!;
+      expect(def.capacity).toBe(3);
+      expect(def.tiles.some((t) => t.kind === "deep")).toBe(true);
+      const shallow = loadLevel({
+        ...def,
+        tiles: def.tiles.map((t) => (t.kind === "deep" ? { ...t, kind: "water" as const, offset: Math.sign(t.offset ?? 0) } : t)),
+      });
+      const r = solve(shallow, 2_000_000);
+      expect(r.truncated).toBe(false);
+      expect(r.solution).toBeNull();
+    });
+  }
+});
+
 describe("hearth levels", () => {
   for (const id of ["level14", "level15"]) {
     it(`${id}: the shortest solution gives warmth to a hearth, and the gate opens only then`, () => {

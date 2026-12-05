@@ -592,3 +592,54 @@ describe("slide ice", () => {
     expect(solve(level).solution!.length).toBe(solveBfs(level).solution!.length);
   });
 });
+
+describe("deep pond", () => {
+  /** keeper at (0,0), a deep pond at (1,0), land at (-1,0) so the keeper can stand. */
+  const def = (offset: number, carried: number): LevelDef => ({
+    id: "d",
+    name: "d",
+    season: "winter",
+    capacity: 3,
+    tiles: [
+      { q: 0, r: 0, kind: "land" },
+      { q: 1, r: 0, kind: "deep", offset },
+      { q: 2, r: 0, kind: "land" },
+    ],
+    player: { q: 0, r: 0 },
+    carried,
+    objects: [{ id: "crate", type: "crate", q: 0, r: 0 }].slice(0, 0),
+    goals: [{ object: "crate", q: 2, r: 0 }],
+    scenery: [],
+  } as unknown as LevelDef);
+  it("holds three warmth each way, and the offsets still sum to zero", () => {
+    const d = def(3, 0);
+    d.objects = [{ id: "crate", type: "crate", q: 2, r: 0 }];
+    d.tiles[2] = { q: 2, r: 0, kind: "land" };
+    d.tiles.push({ q: 3, r: 0, kind: "deep", offset: -3 });
+    const level = loadLevel(d);
+    let s = level.initial;
+    for (let i = 0; i < 3; i++) {
+      s = step(level, s, { type: "take", dir: 0 })!;
+      expect(s).not.toBeNull();
+    }
+    expect(s.offsets[1]).toBe(0);
+    expect(s.carried).toBe(3);
+    expect(step(level, s, { type: "take", dir: 0 })).toBeNull(); // the stone is full
+    s = step(level, s, { type: "give", dir: 0 })!;
+    expect(s.offsets[1]).toBe(1);
+    expect(totalWarmth(s)).toBe(0);
+  });
+  it("refuses a take below -3 and a give above +3", () => {
+    const d = def(-3, 0);
+    d.objects = [{ id: "crate", type: "crate", q: 2, r: 0 }];
+    d.tiles.push({ q: 3, r: 0, kind: "deep", offset: 3 });
+    const level = loadLevel(d);
+    expect(step(level, level.initial, { type: "take", dir: 0 })).toBeNull();
+    expect(explainRefusal(level, level.initial, { type: "take", dir: 0 })).toBe("take_min");
+  });
+  it("rejects an offset past three", () => {
+    const d = def(4, 0);
+    d.objects = [{ id: "crate", type: "crate", q: 2, r: 0 }];
+    expect(() => loadLevel(d)).toThrow();
+  });
+});

@@ -10,9 +10,10 @@ export type Season = "winter";
  * plate  like land, and it presses down when an object (not the player) stands on it.
  * gate   a barrier like rock, but it opens while every plate has an object on it and every hearth is lit.
  * slide  polished ice: solid ground, but an object pushed onto it keeps sliding in that direction until something stops it.
+ * deep   a deep pond: water that holds up to three warmth each way (offset -3..3); it is stored as a water tile with depth 3.
  * hearth like land, but cold at the start (offset -1 or -2): give it warmth to light it. It cannot give warmth back.
  */
-export type TileKind = "land" | "water" | "rock" | "plate" | "gate" | "hearth" | "slide";
+export type TileKind = "land" | "water" | "rock" | "plate" | "gate" | "hearth" | "slide" | "deep";
 /** A stove is heavy (needs thick ice). A crate is light (thin ice carries it too). */
 export type ObjectType = "stove" | "crate";
 
@@ -55,6 +56,8 @@ export interface Level {
   plates: number[];
   gates: number[];
   hearths: number[];
+  /** How far each tile's offset may go either way: 3 on a deep pond, otherwise 1. */
+  depth: number[];
   initial: GameState;
 }
 

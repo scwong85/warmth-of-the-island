@@ -36,6 +36,8 @@ interface TileView {
   plateOff?: THREE.Object3D;
   plateOn?: THREE.Object3D;
   gate?: THREE.Object3D;
+  /** Deep pond marker: a rim ring plus one pip per unit of stored warmth (or debt). */
+  deepPips?: THREE.Mesh[];
   hearthOff?: THREE.Object3D;
   hearthOn?: THREE.Object3D;
 }
@@ -48,6 +50,11 @@ function lookFor(level: Level, state: GameState, tile: number): AssetName {
   if (t <= -1) return "tile_ice_thick";
   if (t === 0) return "tile_ice_thin";
   return "tile_water";
+}
+
+function group_y(tile: TileView, y: number): void {
+  const ring = tile.group.getObjectByName("deepring");
+  if (ring) ring.position.y = y;
 }
 
 export class BoardView {
@@ -127,6 +134,21 @@ export class BoardView {
       if (kind === "hearth") {
         view.hearthOff = prop("hearth");
         view.hearthOn = prop("hearth_on");
+      }
+      if (level.depth[i] === 3) {
+        const mat = new THREE.MeshBasicMaterial({ color: 0x2f6f9f, side: THREE.DoubleSide });
+        const ring = new THREE.Mesh(new THREE.RingGeometry(0.8, 0.93, 6), mat);
+        ring.rotation.x = -Math.PI / 2;
+        ring.rotation.z = Math.PI / 6;
+        ring.name = "deepring";
+        group.add(ring);
+        view.deepPips = [0, 1, 2].map((k) => {
+          const pip = new THREE.Mesh(new THREE.CircleGeometry(0.1, 16), new THREE.MeshBasicMaterial({ color: 0x2f6f9f, side: THREE.DoubleSide }));
+          pip.rotation.x = -Math.PI / 2;
+          pip.position.set((k - 1) * 0.3, 0, 0.62);
+          group.add(pip);
+          return pip;
+        });
       }
       this.scene.add(group);
       this.tiles.push(view);
@@ -268,6 +290,16 @@ export class BoardView {
         tile.shown = look;
       }
       this.tops[i] = this.assets.top(look);
+      if (tile.deepPips) {
+        const o = state.offsets[i]!;
+        const y = this.tops[i]! + 0.02;
+        group_y(tile, y);
+        tile.deepPips.forEach((pip, k) => {
+          pip.visible = k < Math.abs(o);
+          (pip.material as THREE.MeshBasicMaterial).color.setHex(o < 0 ? 0xdff3ff : 0x1d4f78);
+          pip.position.y = y;
+        });
+      }
     });
 
     const place = (tile: number) => {

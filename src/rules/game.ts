@@ -26,8 +26,9 @@ export function loadLevel(def: LevelDef): Level {
       if (o < -2 || o > -1) throw new Error(`${def.id}: a hearth starts cold, at offset -1 or -2`);
       return;
     }
-    if (o < -1 || o > 1) throw new Error(`${def.id}: offset ${o} out of range`);
-    if (t.kind !== "water" && o !== 0) throw new Error(`${def.id}: ${t.kind} tile with an offset`);
+    const lim = t.kind === "deep" ? 3 : 1;
+    if (o < -lim || o > lim) throw new Error(`${def.id}: offset ${o} out of range`);
+    if (t.kind !== "water" && t.kind !== "deep" && o !== 0) throw new Error(`${def.id}: ${t.kind} tile with an offset`);
   });
 
   const initial: GameState = {
@@ -48,7 +49,8 @@ export function loadLevel(def: LevelDef): Level {
   if (new Set(goals.map((g) => g.object)).size !== goals.length) throw new Error(`${def.id}: two goals for one object`);
   if (new Set(goals.map((g) => hexKey(g))).size !== goals.length) throw new Error(`${def.id}: two goals on one tile`);
 
-  const kinds = def.tiles.map((t) => t.kind);
+  const depth = def.tiles.map((t) => (t.kind === "deep" ? 3 : 1));
+  const kinds = def.tiles.map((t) => (t.kind === "deep" ? "water" : t.kind));
   const plates = kinds.flatMap((k, i) => (k === "plate" ? [i] : []));
   const gates = kinds.flatMap((k, i) => (k === "gate" ? [i] : []));
   const hearths = kinds.flatMap((k, i) => (k === "hearth" ? [i] : []));
@@ -81,6 +83,7 @@ export function loadLevel(def: LevelDef): Level {
     plates,
     gates,
     hearths,
+    depth,
     initial,
   };
 }
@@ -126,7 +129,7 @@ export function step(level: Level, s: GameState, a: Action): GameState | null {
     }
     case "take": {
       if (s.carried >= level.capacity || level.tileKinds[target] !== "water") return null;
-      if (s.offsets[target]! <= -1) return null;
+      if (s.offsets[target]! <= -level.depth[target]!) return null;
       next = { ...s, carried: s.carried + 1, offsets: withOffset(s.offsets, target, -1) };
       break;
     }
@@ -136,7 +139,7 @@ export function step(level: Level, s: GameState, a: Action): GameState | null {
         if (hearthLit(s, target)) return null;
       } else {
         if (level.tileKinds[target] !== "water") return null;
-        if (s.offsets[target]! >= 1) return null;
+        if (s.offsets[target]! >= level.depth[target]!) return null;
       }
       next = { ...s, carried: s.carried - 1, offsets: withOffset(s.offsets, target, +1) };
       break;
@@ -219,12 +222,12 @@ export function explainRefusal(level: Level, s: GameState, a: Action): Refusal |
       if (s.carried >= level.capacity) return "stone_full";
       if (level.tileKinds[target] === "hearth") return "hearth_take";
       if (level.tileKinds[target] !== "water") return "not_water";
-      return s.offsets[target]! <= -1 ? "take_min" : "unstable";
+      return s.offsets[target]! <= -level.depth[target]! ? "take_min" : "unstable";
     case "give":
       if (s.carried <= 0) return "stone_empty";
       if (level.tileKinds[target] === "hearth") return hearthLit(s, target) ? "hearth_lit" : "unstable";
       if (level.tileKinds[target] !== "water") return "not_water";
-      if (s.offsets[target]! >= 1) return "give_max";
+      if (s.offsets[target]! >= level.depth[target]!) return "give_max";
       return s.objects.some((o) => o.tile === target) ? "melt_object" : "unstable";
   }
 }

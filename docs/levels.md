@@ -72,3 +72,13 @@ A pushed load keeps sliding on `slide` tiles until a boulder, another load, open
 - 23 Skating Crate (17): a crate that must be stopped by a boulder. Only one legal first move.
 - 24 Slide to the Plate (16): a slid crate opens the gate. Only one legal first move.
 - 25 Fire on Ice (23): a cold hearth plus slides; the only slide level with a hearth.
+
+## Levels 26 to 30: the deep pond
+
+A ringed `deep` tile holds up to three warmth each way (offset -3..3) and the stone holds three. A long river needs more warmth taken out than the stone can carry, so the extra has to be dumped in the deep pond. Tested: a shallow pond in its place makes each level unsolvable. Boards are small single-stove corridors; they have many shortest plans (36 to 48), so the difficulty is the length and the dumping order, not a single hidden line.
+
+- 26 Deep Pond (par 23): intro card; four thin tiles to freeze.
+- 27 Frozen Run (22): the last ice tile is a slide, so the stove glides to the ring.
+- 28 Two Crossings (26): two rivers split by a stretch of land.
+- 29 Glide Across (26): a slide sits inside the river.
+- 30 Long Water (28): five thin tiles, the longest crossing.

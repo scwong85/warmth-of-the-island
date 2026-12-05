@@ -185,6 +185,16 @@ export const LEVEL14_INTRO: TutorialStep[] = [
   },
 ];
 
+/** Level 26 brings in the deep pond: a bigger store of warmth, in either direction. */
+export const LEVEL26_INTRO: TutorialStep[] = [
+  {
+    title: "Deep pond",
+    text: "A ringed pond is deep: it can give up to three warmth, or take up to three. Use the big pond to hold warmth your stone cannot carry. The pips show how much it holds.",
+    guides: [{ kind: "stove" }, { kind: "goal" }],
+    wait: { kind: "ack" },
+  },
+];
+
 /** Level 21 brings in slick ice: a pushed load keeps sliding until something stops it. */
 export const LEVEL21_INTRO: TutorialStep[] = [
   {
@@ -263,6 +273,7 @@ export function tutorialFor(levelId: string, input: Input = "touch"): TutorialSt
   if (levelId === "level12") return LEVEL12_INTRO;
   if (levelId === "level14") return LEVEL14_INTRO;
   if (levelId === "level21") return LEVEL21_INTRO;
+  if (levelId === "level26") return LEVEL26_INTRO;
   return null;
 }
 
