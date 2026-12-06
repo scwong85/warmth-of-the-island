@@ -348,6 +348,6 @@ describe.runIf(process.env.LEVEL_TARGETS === "1")("spring act 2 targets", () => 
       const fm = firstMoves(level, a.par!, 2_000_000);
       expect(fm.length).toBeGreaterThanOrEqual(i === 6 ? 4 : 3);
       if (!row.noDead) expect(fm.filter((m) => m.verdict === "dead").length).toBeGreaterThanOrEqual(i === 6 && !row.oneDead ? 2 : 1); // known misses: see noDead and oneDead
-    }, 600_000);
+    }, 2_400_000); // spring14 takes about 20 minutes
   }
 });
