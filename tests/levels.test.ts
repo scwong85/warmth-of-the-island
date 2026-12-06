@@ -158,7 +158,7 @@ describe("later levels take thinking, not just a short path", () => {
   }
 
   it("the last level is the hardest of winter, and par rises through the finale", () => {
-    const pars = LEVEL_DEFS.map((d) => d.par ?? 0);
+    const pars = LEVEL_DEFS.filter((d) => d.season === "winter").map((d) => d.par ?? 0);
     expect(pars.at(-1)).toBeGreaterThan(Math.max(...pars.slice(0, -1)));
     const finale = pars.slice(-3);
     expect(finale[0]! <= finale[1]! && finale[1]! <= finale[2]!).toBe(true);
@@ -191,7 +191,7 @@ describe.runIf(process.env.LEVEL_TARGETS === "1")("winter redesign targets", () 
     level46: { noDead: true, fewFirst: true }, // 2 legal first moves, both keep par
     level47: { manyPlans: true, noDead: true }, // 24 plans, 8 first moves, all keep the level winnable
   };
-  for (const def of LEVEL_DEFS.slice(10).filter((d) => !INTROS.includes(d.id))) {
+  for (const def of LEVEL_DEFS.filter((d) => d.season === "winter").slice(10).filter((d) => !INTROS.includes(d.id))) {
     const miss = MISSES[def.id] ?? {};
     it(`${def.id}: few shortest plans, at least 3 legal first moves, one of them ruins the level (known misses excepted)`, () => {
       const level = loadLevel(def);
@@ -202,5 +202,71 @@ describe.runIf(process.env.LEVEL_TARGETS === "1")("winter redesign targets", () 
       if (!miss.fewFirst) expect(fm.length).toBeGreaterThanOrEqual(3);
       if (!miss.noDead) expect(fm.some((m) => m.verdict === "dead")).toBe(true);
     }, 1_800_000);
+  }
+});
+
+/** The same board with every tile of one spring kind turned into its winter twin at the same offset. */
+function winterTwin(def: LevelDef, kind: "snowbank" | "rotten" | "slide"): LevelDef {
+  return {
+    ...def,
+    tiles: def.tiles.map((t) => (t.kind !== kind ? t : kind === "slide" ? { q: t.q, r: t.r, kind: "land" } : { ...t, kind: "water" })),
+  };
+}
+
+/** Spring act 1 (docs/plan-spring.md, slots 1 to 8): each new tile is load-bearing, and the sun stone is lit where it appears. */
+const SPRING_ACT1: { id: string; par: [number, number]; plans: number; tiles: ("snowbank" | "rotten" | "slide")[] }[] = [
+  { id: "spring1", par: [14, 18], plans: 99, tiles: ["snowbank"] },
+  { id: "spring2", par: [20, 24], plans: 10, tiles: ["snowbank"] },
+  { id: "spring3", par: [20, 25], plans: 10, tiles: ["rotten"] },
+  { id: "spring4", par: [26, 30], plans: 8, tiles: ["snowbank", "rotten"] },
+  { id: "spring5", par: [26, 32], plans: 6, tiles: ["snowbank", "slide"] },
+  { id: "spring6", par: [30, 34], plans: 6, tiles: ["snowbank"] },
+  { id: "spring7", par: [32, 36], plans: 5, tiles: ["snowbank"] },
+  { id: "spring8", par: [36, 42], plans: 4, tiles: ["snowbank", "rotten", "slide"] },
+];
+
+describe("spring act 1", () => {
+  it("is played right after winter, in plan order", () => {
+    const ids = LEVEL_DEFS.map((d) => d.id);
+    expect(ids.slice(ids.indexOf("level45") + 1, ids.indexOf("level45") + 9)).toEqual(SPRING_ACT1.map((r) => r.id));
+  });
+  for (const row of SPRING_ACT1) {
+    const def = LEVEL_DEFS.find((d) => d.id === row.id)!;
+    it(`${row.id}: spring season, par in ${row.par.join("-")}, stone of one`, () => {
+      expect(def.season).toBe("spring");
+      expect(def.par).toBeGreaterThanOrEqual(row.par[0]);
+      expect(def.par).toBeLessThanOrEqual(row.par[1]);
+      expect(def.capacity ?? 1).toBe(1);
+    });
+    for (const kind of row.tiles) {
+      it(`${row.id}: the ${kind} is load-bearing (its winter twin changes par)`, () => {
+        const r = solve(loadLevel(winterTwin(def, kind)), 2_000_000);
+        expect(r.truncated).toBe(false);
+        expect(r.solution?.length ?? null).not.toBe(def.par);
+      }, 120_000);
+    }
+    const level = loadLevel(def);
+    if (level.thaws.length > 0) {
+      it(`${row.id}: the shortest solution lights the sun stone`, () => {
+        let s = level.initial;
+        for (const a of solve(level).solution!) s = step(level, s, a)!;
+        expect(level.thaws.every((t) => (s.offsets[t] ?? 0) >= 0)).toBe(true);
+      });
+    }
+  }
+});
+
+// Spring targets table (docs/plan-spring.md): few shortest plans, and from slot 2 at least 3 legal first moves with one dead.
+describe.runIf(process.env.LEVEL_TARGETS === "1")("spring act 1 targets", () => {
+  for (const [i, row] of SPRING_ACT1.entries()) {
+    it(`${row.id}: at most ${row.plans} shortest plans${i > 0 ? ", 3+ first moves, one dead" : ""}`, () => {
+      const level = loadLevel(LEVEL_DEFS.find((d) => d.id === row.id)!);
+      const a = analyze(level, 2_000_000);
+      expect(a.optimalCount).toBeLessThanOrEqual(row.plans);
+      if (i === 0) return;
+      const fm = firstMoves(level, a.par!, 2_000_000);
+      expect(fm.length).toBeGreaterThanOrEqual(3);
+      expect(fm.some((m) => m.verdict === "dead")).toBe(true);
+    }, 600_000);
   }
 });

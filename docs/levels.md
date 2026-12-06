@@ -82,3 +82,20 @@ A ringed `deep` tile holds up to three warmth each way (offset -3..3) and the st
 | 30 | Grandmother's Hearth (level45) | 3 | 57 | 4 | Light grandmother's hearth from the deep pond, bring the crate the long way round on the slide to its ring on the plate, freeze the thin ice and walk the stove home through the gate. The hardest level of winter (tested). |
 
 Boards came from hill-climbing searches (score: high par, few shortest plans) started from hand-made skeletons, then checked by hand. Levels after slot 14 are mostly too big for the slow breadth-first solver, so the A* solver is checked by replaying its solution.
+
+## Spring, act 1: breakup (spring slots 1 to 8, stone of one)
+
+Spring follows winter in play order (`src/levels.ts`, chapter `spring` in `src/chapters.ts`), with ids `spring1` to `spring8`. The new tiles and their rules are in docs/plan-spring.md and CLAUDE.md. `tests/levels.test.ts` ("spring act 1") checks each level's par range, that every new tile is load-bearing (turning it into its winter twin at the same offset changes par: snowbank and rotten ice become water, slick ice becomes land) and that the shortest solution lights the sun stone where there is one. `npm run test:levels` also checks the targets table: at most the row's number of shortest plans and, from slot 2, at least 3 legal first moves with one dead end. All eight pass.
+
+| Slot | Name (id) | Par | Plans | First moves (dead) | Idea |
+|---|---|---|---|---|---|
+| 1 | Snowbanks (spring1) | 16 | 3 | 7 (1) | Guided tutorial. The warmth taken from the stove's thin-ice tile melts the snow wall on the only way round the stove. |
+| 2 | The Thaw Stone (spring2) | 24 | 3 | 13 (4) | Intro card. Three banks in a row and one spare warmth: push the stove over the frozen strait first, then light the sun stone, walk through the slush and freeze one meltwater tile to stand on for the last push. Thawing first leaves the strait too thin. |
+| 3 | Rotten Ice (spring3) | 20 | 6 | 10 (3) | Intro card. The crate crosses the rotten ice; the stove cannot, so it goes the long way over ice you freeze. |
+| 4 | Before the Thaw (spring4) | 26 | 4 | 10 (3) | Stove round the rotten ice first, crate to its last solid tile, then the thaw turns its two snow walls to slush. |
+| 5 | Wall of Snow (spring5) | 29 | 3 | 9 (2) | Freeze the slush at the end of the slick lane back into a wall so the crate stops in front of it; that warmth melts the wall on the keeper's way. |
+| 6 | Banks and Gates (spring6) | 30 | 3 | 4 (1) | One warmth, two walls: melt the first, push the crate through, refreeze it and spend the same warmth on the second, so the crate reaches the plate that opens the stove's gate. |
+| 7 | Spring Fire (spring7) | 34 | 2 | 15 (1) | Light the hearth at the end of a thin-ice spur while it still holds you, take the stove through the gate, then light the sun stone and use the slush banks for the last push. |
+| 8 | Breakup (spring8) | 36 | 4 | 10 (3) | Act peak: stove round the rotten ice, crate to the edge of its banks, the thaw, the crate onto the plate, and the stove through the gate and down the slick lane. |
+
+Boards were made by hand from small skeletons (and two short hill-climbs), each checked with the solver. Slots 3, 4 and 8 share the stove's way round the rotten ice; slot 4 is the same idea upside down.

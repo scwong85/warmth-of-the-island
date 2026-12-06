@@ -1,6 +1,6 @@
 # Spring chapter plan (30 levels)
 
-Status: S0 built (December 2026): rules, refusals, tests and Blender models for thaw stone, snowbank, rotten ice, seed and mud; spring music loop (music_spring.mp3); backdrop prompt in docs/background-brief-spring.md. No spring levels yet. Follows the winter redesign (docs/plan-winter-redesign.md). Build one milestone at a time and stop for approval after each.
+Status: S0 and S1 built (December 2026). S0: rules, refusals, tests and Blender models for thaw stone, snowbank, rotten ice, seed and mud; spring music loop (music_spring.mp3); backdrop (bg_spring.jpg). S1: act 1, spring slots 1 to 8 (`spring1`..`spring8`), with the spring 1 tutorial and intro cards for slots 2 and 3; every level meets its row and the targets table (docs/levels.md). Follows the winter redesign (docs/plan-winter-redesign.md). Build one milestone at a time and stop for approval after each.
 
 S0 notes: the art for the five tiles (planned for S1) was made with S0: tile_land_spring, tile_snowbank, tile_slush, tile_rotten, tile_mud_frozen, tile_mud_soft, thaw_stone(_on), seed, shrub (art/spring.py, review sheet previews/art_spring.png). Open meltwater reuses tile_water. A sun stone partly warmed (-2 to -1) shows as still cold. Spring levels draw spring ground for every land-like tile and green birch leaves (`Assets.setSeason`).
 

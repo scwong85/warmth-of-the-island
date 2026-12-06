@@ -262,6 +262,86 @@ export function level11Tutorial(input: Input): TutorialStep[] {
   return steps;
 }
 
+/**
+ * Spring 1 brings in the snowbank. The scripted moves are the start of its shortest solution: walk to the
+ * thin ice the stove must cross, take its warmth (it freezes thick), walk to the snow wall and give the warmth
+ * to it (it melts to slush you can walk through). Classic touch needs the Warmth and Walk buttons.
+ */
+const SPRING1_ACTIONS: ["move" | "take" | "give", Dir][] = [["move", 3], ["move", 3], ["take", 3], ["move", 2], ["move", 3], ["give", 3]];
+export function spring1Tutorial(input: Input): TutorialStep[] {
+  const takeText: Record<Input, string> = {
+    mouse: "The stove must cross this thin ice. Right-click it to take its warmth: it freezes thick.",
+    hold: "The stove must cross this thin ice. Drag it toward you to take its warmth: it freezes thick.",
+    touch: "The stove must cross this thin ice. Tap it to take its warmth: it freezes thick.",
+  };
+  const giveText: Record<Input, string> = {
+    mouse: "Middle-click the snow wall to give it the warmth. It melts to slush, which holds you like thin ice.",
+    hold: "Drag from yourself onto the snow wall to give it the warmth. It melts to slush, which holds you like thin ice.",
+    touch: "Tap the snow wall to give it the warmth. It melts to slush, which holds you like thin ice.",
+  };
+  const steps: TutorialStep[] = [
+    {
+      title: "Spring is coming",
+      text: "The ice is going out and the wind has piled the snow into banks. Grandmother's stove still has to cross the strait before the thaw.",
+      guides: [{ kind: "stove" }, { kind: "goal" }],
+      wait: { kind: "ack" },
+    },
+    {
+      title: "A wall of snow",
+      text: "A deep snowbank is a wall: nobody gets through. Give it one warmth and it slumps to slush. Give it more and it is meltwater.",
+      guides: [],
+      wait: { kind: "ack" },
+    },
+  ];
+  let prev: "move" | "take" | "give" = "move";
+  for (const [type, dir] of SPRING1_ACTIONS) {
+    if (input === "touch" && (type === "move") !== (prev === "move")) {
+      const mode = type === "move" ? "walk" : "warmth";
+      steps.push({
+        title: type === "move" ? "Press Walk" : "Press Warmth",
+        text: type === "move" ? "Press Walk to move again." : "Press Warmth to use your warmstone.",
+        guides: [{ kind: "mode", mode }],
+        wait: { kind: "mode", mode },
+      });
+    }
+    steps.push(
+      type === "move"
+        ? { title: "Walk", text: "Walk to the glowing tile.", guides: [{ kind: "tile", dir }], wait: { kind: "action", type, dir } }
+        : type === "take"
+          ? { title: "Take warmth", text: takeText[input], guides: [{ kind: "tile", dir }], wait: { kind: "action", type, dir } }
+          : { title: "Melt the wall", text: giveText[input], guides: [{ kind: "tile", dir }], wait: { kind: "action", type, dir } },
+    );
+    prev = type;
+  }
+  steps.push({
+    title: "Your turn",
+    text: "One warmth did two jobs: the ice is thick and the wall is slush. Walk through, get behind the stove and push it home.",
+    guides: [],
+    wait: { kind: "ack" },
+  });
+  return steps;
+}
+
+/** Spring 2 brings in the sun stone. */
+export const SPRING2_INTRO: TutorialStep[] = [
+  {
+    title: "The sun stone",
+    text: "Give the sun stone warmth and spring comes: every bank, pond and patch of ice is one warmer for good. Banks turn to slush, but thick ice turns thin. Bring the stove across first.",
+    guides: [{ kind: "stove" }, { kind: "goal" }],
+    wait: { kind: "ack" },
+  },
+];
+
+/** Spring 3 brings in rotten ice. */
+export const SPRING3_INTRO: TutorialStep[] = [
+  {
+    title: "Rotten ice",
+    text: "Grey rotten ice is never thick: you cannot take its warmth. It holds you and the crate, never the stove. Give it warmth and it opens to water.",
+    guides: [{ kind: "stove" }, { kind: "goal" }],
+    wait: { kind: "ack" },
+  },
+];
+
 export function tutorialFor(levelId: string, input: Input = "touch"): TutorialStep[] | null {
   if (levelId === "level1") return input === "mouse" ? LEVEL1_TUTORIAL_MOUSE : input === "hold" ? LEVEL1_TUTORIAL_HOLD : LEVEL1_TUTORIAL;
   if (levelId === "level2") return LEVEL2_INTRO;
@@ -274,6 +354,9 @@ export function tutorialFor(levelId: string, input: Input = "touch"): TutorialSt
   if (levelId === "level14") return LEVEL14_INTRO;
   if (levelId === "level31") return LEVEL31_INTRO;
   if (levelId === "level26") return LEVEL26_INTRO;
+  if (levelId === "spring1") return spring1Tutorial(input);
+  if (levelId === "spring2") return SPRING2_INTRO;
+  if (levelId === "spring3") return SPRING3_INTRO;
   return null;
 }
 

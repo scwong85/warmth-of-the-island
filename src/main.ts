@@ -161,7 +161,8 @@ function refresh(): void {
   const tut = inTutorial();
   const step = tut ? tutorial!.step : null;
 
-  $("lvl-num").textContent = `Level ${index + 1} of ${LEVELS.length}`;
+  const chapter = CHAPTERS.find((c) => c.levels.includes(level.id));
+  $("lvl-num").textContent = chapter ? `${chapter.name} ${chapter.levels.indexOf(level.id) + 1} of ${chapter.levels.length}` : `Level ${index + 1} of ${LEVELS.length}`;
   $("level-name").textContent = level.name;
   $("moves").textContent = String(session.moves);
   const full = state.carried >= level.capacity;

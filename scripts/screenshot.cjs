@@ -171,7 +171,7 @@ async function desktop(browser, steps, steps2) {
   await page.waitForTimeout(1000);
   await page.click("#win-next");
   await page.waitForTimeout(500);
-  check((await page.textContent("#lvl-num")) === "Level 2 of 30", "desktop: next level button should open level 2");
+  check((await page.textContent("#lvl-num")) === "Winter 2 of 30", "desktop: next level button should open level 2");
   check((await page.evaluate(() => window.__game.levelId())) === "level2", "desktop: level 2 should be loaded");
   check((await page.textContent("#tip-title")) === "A longer crossing", "desktop: level 2 intro should show");
   check(await page.isVisible("#tip"), "desktop: the intro should be a dialog in the middle");
@@ -201,7 +201,7 @@ async function desktop(browser, steps, steps2) {
   await page.click("#splash-play");
   check((await page.evaluate(() => window.__game.screen())) === "menu", "desktop: Play should open the level menu");
   check((await page.locator(".lvl.star").count()) === 2, "desktop: both levels should show a star after perfect runs");
-  check((await page.locator(".lvl:disabled").count()) === 27, "desktop: only levels 4 to 30 should be locked after finishing two");
+  check((await page.locator(".lvl:disabled").count()) === 35, "desktop: only levels 4 to 38 should be locked after finishing two");
   await page.screenshot({ path: path.join(OUT, "m3-menu-done.png") });
   await page.click('.lvl[data-index="1"]');
   await page.waitForTimeout(400);
@@ -216,7 +216,7 @@ async function desktop(browser, steps, steps2) {
   await page.click("#opt-reset");
   await page.click("#opt-close");
   check(!(await page.isVisible("#options")), "desktop: Done should close the options");
-  check((await page.locator(".lvl:disabled").count()) === 29, "desktop: erasing progress should lock levels 2 to 30 again");
+  check((await page.locator(".lvl:disabled").count()) === 37, "desktop: erasing progress should lock levels 2 to 38 again");
   check((await page.locator(".lvl.done").count()) === 0, "desktop: erasing progress should clear the scores");
   await context.close();
 }
@@ -289,7 +289,7 @@ async function phone(browser, deviceName, steps, steps2, shot) {
   check((await page.$eval('.lvl[data-index="1"]', (b) => !b.disabled)), `${label}: level 2 should be open after finishing level 1`);
   await page.tap('.lvl[data-index="1"]');
   await page.waitForTimeout(500);
-  check((await page.textContent("#lvl-num")) === "Level 2 of 30", `${label}: the level 2 card should open level 2`);
+  check((await page.textContent("#lvl-num")) === "Winter 2 of 30", `${label}: the level 2 card should open level 2`);
   check((await page.textContent("#tip-title")) === "A longer crossing", `${label}: level 2 intro should show`);
   await page.tap("#tip-ok");
   await checkBoard(page, `${label} level 2`, vp);
@@ -471,6 +471,39 @@ async function deepBoards(browser) {
   }
 }
 
+/** Spring 1 (Snowbanks, slot 31) on desktop with keys: the snowbank tutorial, then the rest of the shortest solution; the other spring boards fit. */
+async function springLevels(browser, steps) {
+  const label = "desktop (spring 1, snowbanks)";
+  const vp = { width: 1100, height: 700 };
+  const { context, page } = await open(browser, { viewport: vp }, label, PAGE_URL.replace("level=1", "level=31"));
+  check((await page.textContent("#coach-title")) === "Spring is coming", `${label}: the spring tutorial should start (${await page.textContent("#coach-title")})`);
+  await checkBoard(page, label, vp);
+  await page.screenshot({ path: path.join(OUT, "m3-spring1.png") });
+  for (let i = 0; i < 2; i++) await page.click("#coach-next");
+  for (let i = 0; i < 6; i++) {
+    const [type, dir] = steps[i];
+    await page.keyboard.press(keyFor(type, LETTER[dir]));
+    await page.waitForTimeout(80);
+  }
+  check((await page.textContent("#coach-title")) === "Your turn", `${label}: the tutorial should reach Your turn (${await page.textContent("#coach-title")})`);
+  check((await movesOf(page)) === 6, `${label}: 6 guided moves expected, got ${await movesOf(page)}`);
+  await page.waitForTimeout(300);
+  await page.screenshot({ path: path.join(OUT, "m3-spring1-slush.png") });
+  await page.click("#coach-next");
+  for (const [type, dir] of steps.slice(6)) { await page.keyboard.press(keyFor(type, LETTER[dir])); await page.waitForTimeout(60); }
+  await page.waitForTimeout(1000);
+  check((await movesOf(page)) === steps.length, `${label}: moves should be ${steps.length}, got ${await movesOf(page)}`);
+  check(await page.isVisible("#win"), `${label}: win panel should show`);
+  await context.close();
+  for (let n = 32; n <= 38; n++) {
+    const l = `desktop (level ${n}, spring)`;
+    const o = await open(browser, { viewport: vp }, l, PAGE_URL.replace("level=1", `level=${n}`));
+    await checkBoard(o.page, l, vp);
+    await o.page.screenshot({ path: path.join(OUT, `m3-spring${n - 30}.png`) });
+    await o.context.close();
+  }
+}
+
 async function screens(browser) {
   const label = "screens";
   const context = await browser.newContext({ ...devices["iPhone 13 landscape"] });
@@ -563,6 +596,7 @@ async function main() {
     await slideLevel(browser, solution("levels/level31.json"));
     await slideLevel(browser, solution("levels/level26.json"), 23, "Deep pond", "m3-deep.png");
     await deepBoards(browser);
+    await springLevels(browser, solution("levels/spring1.json"));
     await screens(browser);
     await portrait(browser);
   } finally {
