@@ -1,7 +1,7 @@
 import { isWon, legalMoves, stateKey, step } from "./game.ts";
 import { DIRS } from "./hex.ts";
 import type { Action, GameState, Level } from "./types.ts";
-import { supports } from "./warmth.ts";
+import { floatingLog, keeperFooting } from "./warmth.ts";
 
 export interface SolveResult {
   /** Shortest list of actions to win, or null if the level cannot be won. */
@@ -74,6 +74,12 @@ interface Edge {
   state: GameState;
 }
 
+/** The keeper can walk onto this tile without pushing anything: free footing, or a floating log to board. */
+function walkable(level: Level, s: GameState, t: number): boolean {
+  if (floatingLog(level, s, t)) return true;
+  return !s.objects.some((o) => o.tile === t) && keeperFooting(level, s, t);
+}
+
 /** Tiles the keeper can reach without pushing, with their walking distance. */
 function walkDistances(level: Level, s: GameState): Map<number, number> {
   const dist = new Map<number, number>([[s.player, 0]]);
@@ -83,8 +89,7 @@ function walkDistances(level: Level, s: GameState): Map<number, number> {
     for (const d of DIRS) {
       const t = level.neighbors[here]![d]!;
       if (t < 0 || dist.has(t)) continue;
-      if (s.objects.some((o) => o.tile === t)) continue;
-      if (!supports(level, s, t, "player")) continue;
+      if (!walkable(level, s, t)) continue;
       dist.set(t, dist.get(here)! + 1);
       queue.push(t);
     }
@@ -101,7 +106,7 @@ function macroEdges(level: Level, s: GameState): Edge[] {
     for (const dir of DIRS) {
       const target = level.neighbors[at]![dir]!;
       if (target < 0) continue;
-      const pushing = s.objects.some((o) => o.tile === target);
+      const pushing = s.objects.some((o) => o.tile === target) && !floatingLog(level, s, target); // boarding a log is a walk
       const types: Action["type"][] = pushing ? ["move", "take", "give"] : ["take", "give"]; // step() drops the illegal ones
       for (const type of types) {
         const action: Action = { type, dir };
@@ -125,8 +130,8 @@ function hexDist(level: Level, a: number, b: number): number {
 /** Lower bound on the pushes still needed: each push moves one object one tile. */
 function heuristic(level: Level, s: GameState): number {
   let h = 0;
-  if (level.tileKinds.includes("slide")) {
-    // one push can carry an object several tiles on slick ice, so tile distance would overestimate: count loads left to place
+  if (level.tileKinds.includes("slide") || level.tileKinds.includes("river")) {
+    // one push can carry an object several tiles on slick ice or downstream, so tile distance would overestimate: count loads left to place
     for (const g of level.goals) if (s.objects.find((x) => x.id === g.object)!.tile !== g.tile) h++;
     return h;
   }
@@ -200,8 +205,7 @@ function walkPath(level: Level, s: GameState, to: number): Action[] {
     for (const d of DIRS) {
       const t = level.neighbors[here]![d]!;
       if (t < 0 || seen.has(t)) continue;
-      if (s.objects.some((o) => o.tile === t)) continue;
-      if (!supports(level, s, t, "player")) continue;
+      if (!walkable(level, s, t)) continue;
       seen.add(t);
       from.set(t, { prev: here, dir: d });
       if (t === to) {

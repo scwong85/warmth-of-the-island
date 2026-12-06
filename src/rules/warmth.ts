@@ -11,7 +11,23 @@ export function seasonBase(season: Season): number {
 
 /** Tiles whose temperature is base plus offset, so the thaw warms them. Hearths, thaw stones and seeds read only their offset. */
 export function waterLike(kind: TileKind | undefined): boolean {
-  return kind === "water" || kind === "snowbank" || kind === "rotten" || kind === "mud";
+  return kind === "water" || kind === "snowbank" || kind === "rotten" || kind === "mud" || kind === "river";
+}
+
+/** Open water a log can float on: a water-like tile (not mud, which always carries) at temperature 1 or warmer. */
+export function openWater(level: Level, state: GameState, tile: number): boolean {
+  const kind = level.tileKinds[tile];
+  return waterLike(kind) && kind !== "mud" && temperature(level, state, tile) >= 1;
+}
+
+/** The log on this tile, if it floats there. The keeper may stand on it; it is never pushed while afloat. */
+export function floatingLog(level: Level, state: GameState, tile: number): boolean {
+  return state.objects.some((o) => o.tile === tile && o.type === "log") && openWater(level, state, tile);
+}
+
+/** Can the keeper stand here? Ground or ice that carries them, or a floating log. Objects are not checked. */
+export function keeperFooting(level: Level, state: GameState, tile: number): boolean {
+  return supports(level, state, tile, "player") || floatingLog(level, state, tile);
 }
 
 /** Ground that starts cold and is given warmth until it reaches 0: hearth, thaw stone, seed. It never gives warmth back. */
@@ -70,6 +86,7 @@ export function gatesOpen(level: Level, state: GameState): boolean {
  *   temperature >= 1   open water -> nothing yet (boats come in milestone 5)
  * A snowbank is a wall when thick, slush when thin, meltwater when open. Mud carries everyone, frozen or soft.
  * A seed is ground until it sprouts, then a shrub that blocks.
+ * A log is carried by ice like a crate, and floats on open water. (The keeper stands on a floating log: `keeperFooting`.)
  */
 export function supports(level: Level, state: GameState, tile: number, who: Walker): boolean {
   switch (level.tileKinds[tile]) {
@@ -93,6 +110,7 @@ export function supports(level: Level, state: GameState, tile: number, who: Walk
       break;
   }
   const t = temperature(level, state, tile);
+  if (who === "log") return true; // light on ice, and afloat on open water
   if (who === "player") return t <= 0;
   if (who === "crate") return t <= 0; // a crate is light
   return t <= -1; // the stove is heavy

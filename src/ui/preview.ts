@@ -1,7 +1,7 @@
 import { DIRS, type Dir } from "../rules/hex.ts";
 import { explainRefusal, step, type Refusal } from "../rules/game.ts";
 import type { GameState, Level } from "../rules/types.ts";
-import { coldGround, temperature, waterLike } from "../rules/warmth.ts";
+import { coldGround, floatingLog, temperature, waterLike } from "../rules/warmth.ts";
 import type { Input, Mode } from "./pointer.ts";
 
 export type PreviewKind = "walk" | "push" | "take" | "give" | "blocked";
@@ -41,7 +41,10 @@ export function previewOne(level: Level, state: GameState, dir: Dir, type: "move
   if (type !== "move" && !waterLike(kind)) return null; // land has no warmth to move
   const next = step(level, state, { type, dir });
   if (!next) return { dir, tile, kind: "blocked", reason: explainRefusal(level, state, { type, dir })! };
-  if (type === "move") return { dir, tile, kind: state.objects.some((o) => o.tile === tile) ? "push" : "walk" };
+  if (type === "move") {
+    const push = state.objects.some((o) => o.tile === tile) && !floatingLog(level, state, tile); // a floating log is boarded
+    return { dir, tile, kind: push ? "push" : "walk" };
+  }
   return { dir, tile, kind: type, effect: lookName(level, next, tile) };
 }
 

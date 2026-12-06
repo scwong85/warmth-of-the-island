@@ -1,6 +1,6 @@
 import * as THREE from "three";
 import type { GameState, Level } from "../rules/types.ts";
-import { gatesOpen, hearthLit, snowWall, temperature } from "../rules/warmth.ts";
+import { gatesOpen, hearthLit, openWater, snowWall, temperature } from "../rules/warmth.ts";
 import type { AssetName } from "./asset-names.ts";
 import type { Assets } from "./assets.ts";
 
@@ -41,7 +41,14 @@ interface TileView {
   /** Cold ground (hearth, sun stone, seed): one prop before it reaches 0, another after (lit, spring, shrub). */
   coldOff?: THREE.Object3D;
   coldOn?: THREE.Object3D;
+  /** A frozen river keeps showing its flow: chevrons laid on the ice. */
+  riverArrow?: THREE.Object3D;
 }
+
+/** World yaw that turns a model's +x (east) to face hex direction `dir` (0 E, then counter-clockwise). */
+const dirYaw = (dir: number): number => (dir * Math.PI) / 3;
+/** How far a floating log sits down in the water. */
+const LOG_SINK = 0.14;
 
 /** The props shown on cold ground before and after it is given enough warmth. */
 const COLD_PROPS = {
@@ -64,6 +71,8 @@ function looksFor(level: Level, tile: number): AssetName[] {
       return ["tile_rotten", "tile_water"];
     case "mud":
       return ["tile_mud_frozen", "tile_mud_soft"];
+    case "river":
+      return ["tile_river", "tile_ice_thin", "tile_ice_thick"];
     default:
       return [land];
   }
@@ -76,10 +85,10 @@ function lookFor(level: Level, state: GameState, tile: number): AssetName {
   if (kind === "snowbank") return snowWall(level, state, tile) ? "tile_snowbank" : t === 0 ? "tile_slush" : "tile_water";
   if (kind === "rotten") return t <= 0 ? "tile_rotten" : "tile_water";
   if (kind === "mud") return t <= -1 ? "tile_mud_frozen" : "tile_mud_soft";
-  if (kind !== "water") return looksFor(level, tile)[0]!;
+  if (kind !== "water" && kind !== "river") return looksFor(level, tile)[0]!;
   if (t <= -1) return "tile_ice_thick";
   if (t === 0) return "tile_ice_thin";
-  return "tile_water";
+  return kind === "river" ? "tile_river" : "tile_water";
 }
 
 function group_y(tile: TileView, y: number): void {
@@ -106,6 +115,12 @@ export class BoardView {
   private aura: THREE.Mesh;
   private halo: THREE.Mesh;
   private units = new Map<string, THREE.Object3D>();
+  private logs = new Set<string>();
+  private logYaw = new Map<string, number>();
+  /** Drift being shown: the states still to step through, one tile at a time, and the time on the current one. */
+  private steps: GameState[] = [];
+  private stepClock = 0;
+  private state: GameState;
   private shadows = new Map<THREE.Object3D, THREE.Mesh>();
   private hoverRing: THREE.Mesh;
   private flashRing: THREE.Mesh;
@@ -156,6 +171,13 @@ export class BoardView {
         group.add(o);
         return o;
       };
+      if (kind === "river") {
+        const yaw = dirYaw(level.flow[i]!);
+        looks.get("tile_river")!.rotation.y = yaw; // the chevrons point downstream
+        view.riverArrow = assets.clone("river_arrow");
+        view.riverArrow.rotation.y = yaw;
+        group.add(view.riverArrow);
+      }
       if (kind === "rock") prop("boulder", 0.8);
       if (kind === "plate") {
         view.plateOff = prop("plate");
@@ -263,10 +285,16 @@ export class BoardView {
     this.scene.add(this.stoneLight);
     this.lastPlayerTile = level.initial.player;
 
-    // objects: a stove rides on a sled, a crate sits on the ice by itself
+    // objects: a stove rides on a sled, a crate sits on the ice by itself, a log floats
+    this.state = level.initial;
     for (const o of level.initial.objects) {
       const g = new THREE.Group();
-      if (o.type === "crate") {
+      if (o.type === "log") {
+        g.add(assets.clone("log"));
+        this.addShadow(g, 0.55);
+        this.logs.add(o.id);
+        this.logYaw.set(o.id, 0);
+      } else if (o.type === "crate") {
         g.add(assets.clone("crate"));
         this.addShadow(g, 0.42);
       } else {
@@ -297,9 +325,20 @@ export class BoardView {
     this.shadows.set(owner, s);
   }
 
+  /**
+   * Show a drift: the states after an action, one per drift pass, ending with the state `update` will be given.
+   * Things then move one tile at a time instead of gliding straight to the end.
+   */
+  drift(trace: GameState[]): void {
+    this.steps = trace.length > 1 ? trace.slice() : [];
+    this.stepClock = 0;
+  }
+
   /** Point the view at a new game state. Movement is animated; `snap` skips that. */
   update(state: GameState, snap = false): void {
     const L = this.level;
+    if (snap || this.steps[this.steps.length - 1] !== state) this.steps = []; // undo, restart or a new action
+    this.state = state;
     const open = gatesOpen(L, state);
     L.coords.forEach((_, i) => {
       const tile = this.tiles[i]!;
@@ -321,6 +360,10 @@ export class BoardView {
         tile.shown = look;
       }
       this.tops[i] = this.assets.top(look);
+      if (tile.riverArrow) {
+        tile.riverArrow.visible = look !== "tile_river";
+        tile.riverArrow.position.y = this.tops[i]! + 0.004;
+      }
       if (tile.deepPips) {
         const o = state.offsets[i]!;
         const y = this.tops[i]! + 0.02;
@@ -333,14 +376,39 @@ export class BoardView {
       }
     });
 
+    this.setTargets(this.steps[0] ?? state);
+    this.carry = Number(state.carried);
+    this.stoneLight.visible = this.carry > 0;
+
+    if (snap) {
+      this.keeper.position.copy(this.targets.player);
+      for (const [id, u] of this.units) u.position.copy(this.targets.units.get(id)!);
+    }
+  }
+
+  /** Where the keeper and every object should glide to for a state (a step of a drift, or the final state). */
+  private setTargets(state: GameState): void {
+    const L = this.level;
     const place = (tile: number) => {
       const c = L.coords[tile]!;
       const p = hexToWorld(c.q, c.r);
       p.y = this.tops[tile]!;
       return p;
     };
+    let keeperLift = 0;
+    for (const o of state.objects) {
+      const p = place(o.tile);
+      if (o.type === "log") {
+        const afloat = openWater(L, state, o.tile);
+        if (afloat) p.y -= LOG_SINK;
+        if (o.tile === state.player) keeperLift = p.y - this.tops[o.tile]! + this.assets.top("log");
+        const flow = L.flow[o.tile]!;
+        if (flow >= 0) this.logYaw.set(o.id, dirYaw(flow)); // a log on a river lies along the current
+      }
+      this.targets.units.set(o.id, p);
+    }
     this.targets.player.copy(place(state.player));
-    for (const o of state.objects) this.targets.units.set(o.id, place(o.tile));
+    this.targets.player.y += keeperLift;
 
     if (state.player !== this.lastPlayerTile) {
       const from = L.coords[this.lastPlayerTile]!;
@@ -350,13 +418,6 @@ export class BoardView {
       // the model faces +z (towards the camera); turn it towards where it is going
       this.keeperYawTarget = Math.atan2(b.x - a.x, b.z - a.z);
       this.lastPlayerTile = state.player;
-    }
-    this.carry = Number(state.carried);
-    this.stoneLight.visible = this.carry > 0;
-
-    if (snap) {
-      this.keeper.position.copy(this.targets.player);
-      for (const [id, u] of this.units) u.position.copy(this.targets.units.get(id)!);
     }
   }
 
@@ -508,7 +569,27 @@ export class BoardView {
     this.keeperYaw += dYaw * (1 - Math.exp(-dt * 14));
     this.keeper.rotation.y = this.keeperYaw;
 
-    for (const [id, u] of this.units) u.position.lerp(this.targets.units.get(id)!, k);
+    // drift: step to the next tile once the last move has mostly played out
+    if (this.steps.length > 0) {
+      this.stepClock += dt;
+      if (this.stepClock > 0.2) {
+        this.stepClock = 0;
+        this.steps.shift();
+        this.setTargets(this.steps[0] ?? this.state);
+      }
+    }
+
+    for (const [id, u] of this.units) {
+      u.position.lerp(this.targets.units.get(id)!, k);
+      if (this.logs.has(id)) {
+        const o = this.state.objects.find((x) => x.id === id)!;
+        const bob = openWater(this.level, this.state, o.tile) ? Math.sin(this.time * 2.2 + o.tile) * 0.02 : 0;
+        u.children[0]!.position.y = bob;
+        let d = this.logYaw.get(id)! - u.rotation.y;
+        d = Math.atan2(Math.sin(d), Math.cos(d));
+        u.rotation.y += d * (1 - Math.exp(-dt * 8));
+      }
+    }
 
     // warmstone bobs above the keeper's head and hops when they walk
     const kp = this.keeper.position;

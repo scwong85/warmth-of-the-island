@@ -1,6 +1,6 @@
 import { DIRS, hexKey, neighbor, type Dir } from "./hex.ts";
 import type { Action, GameState, Level, LevelDef, ObjectType, TileKind } from "./types.ts";
-import { coldGround, gatesOpen, hearthLit, snowWall, softMud, sprouted, supports, temperature, thawed, totalWarmth, waterLike } from "./warmth.ts";
+import { coldGround, floatingLog, gatesOpen, hearthLit, keeperFooting, openWater, snowWall, softMud, sprouted, supports, temperature, thawed, totalWarmth, waterLike } from "./warmth.ts";
 
 /** Build a Level from level JSON. Throws if the file breaks the warmth invariant. */
 export function loadLevel(def: LevelDef): Level {
@@ -32,6 +32,11 @@ export function loadLevel(def: LevelDef): Level {
       if (o !== 0) throw new Error(`${def.id}: ${t.kind} tile with an offset`);
     } else if (o < lo || o > hi) throw new Error(`${def.id}: ${t.kind} offset ${o} out of range ${lo}..${hi}`);
   });
+  def.tiles.forEach((t) => {
+    if (t.kind === "river" ? !(Number.isInteger(t.dir) && t.dir! >= 0 && t.dir! <= 5) : t.dir !== undefined) {
+      throw new Error(`${def.id}: ${t.kind === "river" ? "a river tile needs a dir 0..5" : `a ${t.kind} tile has no dir`} (${hexKey(t)})`);
+    }
+  });
   if (def.tiles.filter((t) => t.kind === "thaw").length > 1) throw new Error(`${def.id}: at most one thaw stone`);
   if (def.thawed && def.tiles.some((t) => t.kind === "thaw")) throw new Error(`${def.id}: a level that starts thawed has no thaw stone`);
 
@@ -57,6 +62,15 @@ export function loadLevel(def: LevelDef): Level {
   const kinds = def.tiles.map((t) => (t.kind === "deep" ? "water" : t.kind));
   const lo = range.map(([l]) => l);
   const hi = range.map(([, h]) => h);
+  const flow = def.tiles.map((t) => (t.kind === "river" ? t.dir! : -1));
+  // drift must always end: following the flow from any river tile never comes back to it
+  def.tiles.forEach((t, i) => {
+    const seen = new Set<number>();
+    for (let at = i; at >= 0 && flow[at]! >= 0; at = index.get(hexKey(neighbor(def.tiles[at]!, flow[at] as Dir))) ?? -1) {
+      if (seen.has(at)) throw new Error(`${def.id}: the river loops back on itself at ${hexKey(t)}`);
+      seen.add(at);
+    }
+  });
   const thaws = kinds.flatMap((k, i) => (k === "thaw" ? [i] : []));
   const plates = kinds.flatMap((k, i) => (k === "plate" ? [i] : []));
   const gates = kinds.flatMap((k, i) => (k === "gate" ? [i] : []));
@@ -75,7 +89,7 @@ export function loadLevel(def: LevelDef): Level {
     if (index.has(hexKey(sc))) throw new Error(`${def.id}: scenery ${sc.asset} sits on a game tile (${hexKey(sc)})`);
   }
 
-  return {
+  const level: Level = {
     id: def.id,
     name: def.name,
     season: def.season,
@@ -93,10 +107,17 @@ export function loadLevel(def: LevelDef): Level {
     depth,
     lo,
     hi,
+    flow,
     thaws,
     thawedAtStart: def.thawed ?? false,
     initial,
   };
+  if (initial.objects.filter((o) => o.tile === initial.player).some((o) => !floatingLog(level, initial, o.tile))) {
+    throw new Error(`${def.id}: the player starts on an object`);
+  }
+  if (!isStable(level, initial)) throw new Error(`${def.id}: something starts on a tile that cannot carry it`);
+  if (drift(level, initial).length > 0) throw new Error(`${def.id}: a log starts on open river and would drift`);
+  return level;
 }
 
 /** Offsets a tile may hold, as [lowest, highest]; cold ground starts at -1 or -2 and only goes up. Kinds not listed stay at 0. */
@@ -106,6 +127,7 @@ const OFFSET_RANGE: Partial<Record<TileKind, readonly [number, number]>> = {
   snowbank: [-1, 1],
   rotten: [0, 1],
   mud: [-1, 0],
+  river: [-1, 1],
   hearth: [-2, 0],
   thaw: [-2, 0],
   seed: [-2, 0],
@@ -116,14 +138,46 @@ function takeable(kind: TileKind | undefined): boolean {
   return waterLike(kind);
 }
 
-/** True when everyone and everything stands on something that carries it. */
+/**
+ * True when everyone and everything stands on something that carries it. The keeper shares a tile only with a log:
+ * one afloat, or one frozen in under their feet (they step off, and it is an ordinary load again).
+ */
 function isStable(level: Level, s: GameState): boolean {
-  if (!supports(level, s, s.player, "player")) return false;
+  if (!keeperFooting(level, s, s.player)) return false;
   for (const o of s.objects) {
-    if (o.tile === s.player) return false;
+    if (o.tile === s.player && o.type !== "log") return false;
     if (!supports(level, s, o.tile, o.type)) return false;
   }
   return true;
+}
+
+/**
+ * Drift after a push, take or give: every log afloat on an open river tile moves one tile downstream, in object
+ * order, while the next tile exists, holds no object and is open water. A keeper standing on a drifting log rides
+ * along. Passes repeat until nothing moves; the result lists the state after each pass (empty if nothing drifts).
+ * Rivers never loop (`loadLevel`), so drift always ends.
+ */
+export function drift(level: Level, s: GameState): GameState[] {
+  const passes: GameState[] = [];
+  let cur = s;
+  for (;;) {
+    let moved = false;
+    let objects = cur.objects;
+    let player = cur.player;
+    for (let i = 0; i < objects.length; i++) {
+      const o = objects[i]!;
+      const d = level.flow[o.tile]!;
+      if (o.type !== "log" || d < 0 || !openWater(level, cur, o.tile)) continue;
+      const next = level.neighbors[o.tile]![d]!;
+      if (next < 0 || objects.some((x) => x.tile === next) || !openWater(level, cur, next)) continue;
+      if (player === o.tile) player = next;
+      objects = objects.map((x, k) => (k === i ? { ...x, tile: next } : x));
+      moved = true;
+    }
+    if (!moved) return passes;
+    cur = { ...cur, player, objects };
+    passes.push(cur);
+  }
 }
 
 /**
@@ -138,6 +192,15 @@ function isStable(level: Level, s: GameState): boolean {
  * no longer carries it, so warming a tile under the stove is impossible.
  */
 export function step(level: Level, s: GameState, a: Action): GameState | null {
+  const trace = stepTrace(level, s, a);
+  return trace ? trace[trace.length - 1]! : null;
+}
+
+/**
+ * Like `step`, but returns every stage: the state right after the action, then one state per drift pass, so the
+ * renderer can show a log floating downstream tile by tile. The last entry is what `step` returns.
+ */
+export function stepTrace(level: Level, s: GameState, a: Action): GameState[] | null {
   const target = level.neighbors[s.player]![a.dir]!;
   if (target < 0) return null;
 
@@ -146,6 +209,11 @@ export function step(level: Level, s: GameState, a: Action): GameState | null {
     case "move": {
       let objects = s.objects;
       const pushed = s.objects.findIndex((o) => o.tile === target);
+      if (pushed >= 0 && floatingLog(level, s, target)) {
+        // a floating log is a bridge: walking into it boards it. A plain walk never makes anything drift.
+        next = { ...s, player: target };
+        return isStable(level, next) ? [next] : null;
+      }
       if (pushed >= 0) {
         const dest = level.neighbors[target]![a.dir]!;
         if (dest < 0 || s.objects.some((o) => o.tile === dest)) return null;
@@ -154,6 +222,7 @@ export function step(level: Level, s: GameState, a: Action): GameState | null {
         objects = s.objects.map((o, i) => (i === pushed ? { ...o, tile: end } : o));
       }
       next = { ...s, player: target, objects };
+      if (pushed < 0) return isStable(level, next) ? [next] : null; // a plain walk
       break;
     }
     case "take": {
@@ -171,7 +240,8 @@ export function step(level: Level, s: GameState, a: Action): GameState | null {
       break;
     }
   }
-  return isStable(level, next) ? next : null;
+  const trace = [next, ...drift(level, next)];
+  return isStable(level, trace[trace.length - 1]!) ? trace : null;
 }
 
 /**
@@ -232,6 +302,7 @@ export type Refusal =
   | "push_shrub" // a shrub is behind the object
   | "mud_stuck" // the object is stuck in soft mud
   | "mud_soft" // the mud is already soft
+  | "log_floating" // a floating log is behind the object: nothing is pushed onto a log
   | "unstable"; // refused for a reason not listed above
 
 /** null if the action is allowed, otherwise the reason it is not. Agrees with `step` exactly. */
@@ -245,6 +316,7 @@ export function explainRefusal(level: Level, s: GameState, a: Action): Refusal |
       if (pushed) {
         const dest = level.neighbors[target]![a.dir]!;
         if (dest < 0) return "push_edge";
+        if (floatingLog(level, s, dest)) return "log_floating";
         if (s.objects.some((o) => o.tile === dest)) return "push_blocked";
         if (softMud(level, s, target)) return "mud_stuck";
         if (level.tileKinds[dest] === "rock") return "push_rock";
@@ -260,7 +332,7 @@ export function explainRefusal(level: Level, s: GameState, a: Action): Refusal |
       if (level.tileKinds[target] === "gate" && !gatesOpen(level, s)) return "gate_closed";
       if (snowWall(level, s, target)) return "snow_wall";
       if (sprouted(level, s, target)) return "shrub";
-      return supports(level, s, target, "player") ? "unstable" : "sink_player";
+      return keeperFooting(level, s, target) ? "unstable" : "sink_player";
     }
     case "take": {
       const kind = level.tileKinds[target];

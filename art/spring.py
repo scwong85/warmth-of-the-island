@@ -6,6 +6,8 @@ pointy-top hexagons of radius 1 m with a `top` property, props with their pivot 
 Tiles:  tile_land_spring (grass with the last snow), tile_snowbank (snow wall), tile_slush, tile_rotten,
         tile_mud_frozen, tile_mud_soft. Open meltwater reuses tile_water.
 Props:  thaw_stone / thaw_stone_on (the sun stone, cold and lit), seed / shrub (before and after it sprouts).
+Act 2:  tile_river (open river; chevrons point along +X, the game turns the tile to its flow), river_arrow (the
+        same chevrons in crack colour, laid on a frozen river so its flow still reads), log (driftwood raft).
 """
 import math
 
@@ -158,7 +160,57 @@ def shrub():
     return export(b.finish(), "shrub")
 
 
+def chevrons(b, z, mat, thick, xs=(-0.38, 0.06, 0.5), arm=0.26):
+    """Arrow chevrons pointing along +X: the river's flow, readable at phone size. Each is two flat quads."""
+    h = arm * 1.1
+    for x in xs:
+        b.quad([(x, 0, z), (x - arm, h, z), (x - arm - thick, h, z), (x - thick, 0, z)], mat)
+        b.quad([(x, 0, z), (x - thick, 0, z), (x - arm - thick, -h, z), (x - arm, -h, z)], mat)
+
+
+def river():
+    """Open river: like open water, darker in the middle, with foam chevrons along the flow (+X)."""
+    reset_scene()
+    b = Builder("tile_river", seed=74)
+    top = 0.07
+    b.loft(ring(1.0), 0.0, ring(0.98), top, "water", mat_top="water")
+    for y in (-0.62, 0.62):  # streaks along the banks
+        b.strip([(-0.55, y), (0.55, y)], 0.05, top + 0.003, "water_light")
+    chevrons(b, top + 0.004, "water_light", 0.16)
+    chevrons(b, top + 0.007, "snow", 0.06)
+    return export(b.finish({"top": top}), "tile_river")
+
+
+def river_arrow():
+    """The river's flow under the ice: faint chevrons laid on top of a frozen river tile (pivot at its surface)."""
+    reset_scene()
+    b = Builder("river_arrow", seed=75)
+    chevrons(b, 0.004, "ice_crack", 0.1)
+    return export(b.finish(), "river_arrow")
+
+
+def log():
+    """Driftwood: two barked logs lashed together, lying along X. Light like a crate; afloat it is a bridge,
+    so it has a flat-ish top the keeper stands on (`top`)."""
+    reset_scene()
+    b = Builder("log", seed=76)
+    r, length = 0.19, 1.2
+    for y in (-0.19, 0.19):
+        z = r
+        b.cone(r, r * 0.94, length, (0, y, z), "wood", segs=7, rot=(0, math.pi / 2, 0))
+        for x in (-length / 2 - 0.005, length / 2 + 0.005):  # cut ends with pale wood
+            b.cone(r * 0.82, r * 0.82, 0.01, (x, y, z), "rope", segs=7, rot=(0, math.pi / 2, 0))
+        b.box((0.16, 0.05, 0.03), (b.rng.uniform(-0.3, 0.3), y, 2 * r - 0.01), "wood_dark")  # a knot
+    for x in (-0.35, 0.35):  # rope lashings
+        b.box((0.06, 0.8, 0.05), (x, 0, 2 * r - 0.02), "rope")
+    b.cone(0.03, 0.01, 0.25, (0.2, -0.36, r + 0.05), "wood_dark", segs=4, rot=(0.9, 0, 0.4))  # a broken branch
+    return export(b.finish({"top": 2 * r}), "log")
+
+
 if __name__ == "__main__":
+    river()
+    river_arrow()
+    log()
     land_spring()
     snowbank()
     slush()

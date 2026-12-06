@@ -444,6 +444,7 @@ function act(kind: Intent | "transfer", dir: Dir): void {
     else session.give(dir);
     warmthFx(type, tile);
   }
+  view.drift(session.lastTrace); // a log floating downstream steps tile by tile
   notice = null;
   bubble = null;
   bubbleEl.classList.remove("show");

@@ -23,12 +23,17 @@ export type Season = "winter" | "spring";
  *          like a boulder for the rest of the level. Not while anything stands on it.
  * mud      offset -1..0. Carries everyone in both states. Frozen (temperature -1 or colder) it is hard ground;
  *          soft, a load in it is stuck until the mud is frozen again.
+ * river    water (offset -1..1) with a fixed flow direction. While open, a floating log on it drifts downstream
+ *          after every push, take or give (never after a plain walk) until something stops it.
  */
 export type TileKind =
   | "land" | "water" | "rock" | "plate" | "gate" | "hearth" | "slide" | "deep"
-  | "thaw" | "snowbank" | "rotten" | "seed" | "mud";
-/** A stove is heavy (needs thick ice). A crate is light (thin ice carries it too). */
-export type ObjectType = "stove" | "crate";
+  | "thaw" | "snowbank" | "rotten" | "seed" | "mud" | "river";
+/**
+ * A stove is heavy (needs thick ice). A crate is light (thin ice carries it too).
+ * A log is light like a crate, and on open water it floats: a bridge the keeper can stand on, never pushed while afloat.
+ */
+export type ObjectType = "stove" | "crate" | "log";
 
 /** Level file format (levels/*.json). */
 export interface LevelDef {
@@ -37,7 +42,8 @@ export interface LevelDef {
   /** Shortest solution in actions, checked by tests/levels.test.ts. Shown on the level menu. */
   par?: number;
   season: Season;
-  tiles: { q: number; r: number; kind: TileKind; offset?: number }[];
+  /** `dir` is the flow direction of a river tile (0 E, 1 NE, 2 NW, 3 W, 4 SW, 5 SE), and only rivers have one. */
+  tiles: { q: number; r: number; kind: TileKind; offset?: number; dir?: Dir }[];
   player: { q: number; r: number };
   /** Warmth in the stone at the start, 0..capacity. */
   carried: number;
@@ -76,6 +82,8 @@ export interface Level {
   /** Lowest and highest offset each tile may reach by taking and giving (equal where warmth cannot move). */
   lo: number[];
   hi: number[];
+  /** Flow direction of each river tile, -1 elsewhere. */
+  flow: number[];
   /** Thaw stones; spring comes once any of them reaches offset 0. */
   thaws: number[];
   /** The level starts after the thaw. */

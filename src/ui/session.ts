@@ -1,10 +1,12 @@
-import { isWon, step } from "../rules/game.ts";
+import { isWon, stepTrace } from "../rules/game.ts";
 import type { Dir } from "../rules/hex.ts";
 import type { GameState, Level } from "../rules/types.ts";
 
 /** One play-through of a level: current state plus an undo stack. No DOM, no rendering. */
 export class Session {
   private stack: GameState[];
+  /** Every stage of the last action: the state right after it, then one per drift pass (see `stepTrace`). */
+  lastTrace: GameState[] = [];
 
   constructor(readonly level: Level) {
     this.stack = [level.initial];
@@ -56,9 +58,10 @@ export class Session {
 
   private apply(type: "move" | "take" | "give", dir: Dir): boolean {
     if (this.won) return false;
-    const next = step(this.level, this.state, { type, dir });
-    if (!next) return false;
-    this.stack.push(next);
+    const trace = stepTrace(this.level, this.state, { type, dir });
+    if (!trace) return false;
+    this.lastTrace = trace;
+    this.stack.push(trace[trace.length - 1]!);
     return true;
   }
 }
