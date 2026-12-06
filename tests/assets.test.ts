@@ -92,3 +92,9 @@ describe("music", () => {
     expect(existsSync(`public/assets/${trackFor(season)}`)).toBe(true);
   });
 });
+
+describe("backdrops", () => {
+  it.each(["winter", "spring"])("the %s backdrop exists", (season) => {
+    expect(existsSync(`public/assets/bg_${season}.jpg`)).toBe(true);
+  });
+});

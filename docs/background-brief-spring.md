@@ -50,4 +50,4 @@ If the first result is too busy in the middle, add: "Keep the central two thirds
 
 Upload the file in the chat or commit it as `public/assets/bg_spring.png`. I will convert it, set it as the backdrop for spring levels (the winter image is chosen in src/main.ts today), and check it on desktop and landscape-phone screenshots against every spring tile.
 
-Status: brief written; image not made yet.
+Status: delivered as public/assets/bg_spring.jpg (1376x768), shown behind spring levels (`setBackdrop` in src/main.ts).

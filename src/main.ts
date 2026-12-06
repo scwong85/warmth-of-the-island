@@ -31,7 +31,11 @@ window.addEventListener("unhandledrejection", (e) => showFatal(`Something went w
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 const overlay = $("overlay");
 const bubbleEl = $("bubble");
-document.getElementById("app")!.style.backgroundImage = `url(${import.meta.env.BASE_URL}assets/bg_winter.jpg)`;
+/** The backdrop behind the board, one per season (docs/background-brief*.md). */
+const setBackdrop = (season: string): void => {
+  document.getElementById("app")!.style.backgroundImage = `url(${import.meta.env.BASE_URL}assets/bg_${season}.jpg)`;
+};
+setBackdrop("winter");
 
 // ---------------------------------------------------------------- saved progress (Progress guards every read and write: private windows refuse storage)
 function safeStorage(): Store | null {
@@ -655,6 +659,7 @@ function openLevel(i: number): void {
   if (params.has("test") && cap >= 1 && cap <= 3) level = { ...level, capacity: cap };
   progress.lastLevel = i;
   music.setTrack(`${import.meta.env.BASE_URL}assets/${trackFor(level.season)}`);
+  setBackdrop(level.season);
   showScreen("game");
   session = new Session(level);
   mode = "walk";
