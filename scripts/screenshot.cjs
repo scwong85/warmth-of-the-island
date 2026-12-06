@@ -390,10 +390,10 @@ async function multiPhone(browser) {
   await context.close();
 }
 
-/** Level 11 on a phone: the guided tutorial, then the rest of the shortest solution by taps. */
+/** Level 15 (A Bigger Stone, id level11) on a phone: the guided tutorial, then the rest of the shortest solution by taps. */
 async function level11Phone(browser) {
-  const label = "iPhone 13 landscape (level 11)";
-  const { context, page } = await open(browser, { ...devices["iPhone 13 landscape"] }, label, PAGE_URL.replace("level=1", "level=11"));
+  const label = "iPhone 13 landscape (level 15, a bigger stone)";
+  const { context, page } = await open(browser, { ...devices["iPhone 13 landscape"] }, label, PAGE_URL.replace("level=1", "level=15"));
   const client = await context.newCDPSession(page);
   const send = (type, p) => client.send("Input.dispatchTouchEvent", { type, touchPoints: p ? [{ x: p.x, y: p.y }] : [] });
   const at = (d) => page.evaluate((x) => window.__game.neighbor(x), d);
@@ -423,10 +423,10 @@ async function level11Phone(browser) {
   await context.close();
 }
 
-/** Level 14 on desktop with keys: the hearth must be lit with a give before the gate lets the stove through. */
+/** Level 17 (The Cold Hearth, id level14) on desktop with keys: the hearth must be lit with a give before the gate lets the stove through. */
 async function hearthLevel(browser, steps) {
-  const label = "desktop (level 14, hearth)";
-  const { context, page } = await open(browser, { viewport: { width: 1100, height: 700 } }, label, PAGE_URL.replace("level=1", "level=14"));
+  const label = "desktop (level 17, hearth)";
+  const { context, page } = await open(browser, { viewport: { width: 1100, height: 700 } }, label, PAGE_URL.replace("level=1", "level=17"));
   check((await page.textContent("#tip-title")) === "A cold hearth", `${label}: intro should show`);
   await page.click("#tip-ok");
   await page.screenshot({ path: path.join(OUT, "m3-hearth-cold.png") });
@@ -445,8 +445,8 @@ async function hearthLevel(browser, steps) {
   await context.close();
 }
 
-/** Level 21 on desktop with keys: a push onto slick ice slides the stove on its own. */
-async function slideLevel(browser, steps, n = 21, title = "Slick ice", shot = "m3-slide.png") {
+/** Level 11 (id level31) on desktop with keys: a push onto slick ice slides the stove on its own. */
+async function slideLevel(browser, steps, n = 11, title = "Slick ice", shot = "m3-slide.png") {
   const label = `desktop (level ${n}, ${title})`;
   const { context, page } = await open(browser, { viewport: { width: 1100, height: 700 } }, label, PAGE_URL.replace("level=1", `level=${n}`));
   check((await page.textContent("#tip-title")) === title, `${label}: intro should show`);
@@ -459,14 +459,14 @@ async function slideLevel(browser, steps, n = 21, title = "Slick ice", shot = "m
   await context.close();
 }
 
-/** Levels 27 to 30 on desktop: each board fits clear of the panels; a screenshot for review. */
+/** The boards new in the winter redesign, on desktop: each fits clear of the panels; a screenshot for review. */
 async function deepBoards(browser) {
-  for (const n of [27, 28, 29, 30]) {
+  for (const n of [5, 6, 12, 13, 14, 20, 21, 23, 24, 25, 26, 27, 28, 29, 30]) {
     const label = `desktop (level ${n})`;
     const vp = { width: 1100, height: 700 };
     const { context, page } = await open(browser, { viewport: vp }, label, PAGE_URL.replace("level=1", `level=${n}`));
     await checkBoard(page, label, vp);
-    await page.screenshot({ path: path.join(OUT, `m3-deep${n}.png`) });
+    await page.screenshot({ path: path.join(OUT, `m3-board${n}.png`) });
     await context.close();
   }
 }
@@ -560,8 +560,8 @@ async function main() {
     await multiPhone(browser);
     await level11Phone(browser);
     await hearthLevel(browser, solution("levels/level14.json"));
-    await slideLevel(browser, solution("levels/level21.json"));
-    await slideLevel(browser, solution("levels/level26.json"), 26, "Deep pond", "m3-deep.png");
+    await slideLevel(browser, solution("levels/level31.json"));
+    await slideLevel(browser, solution("levels/level26.json"), 22, "Deep pond", "m3-deep.png");
     await deepBoards(browser);
     await screens(browser);
     await portrait(browser);

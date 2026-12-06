@@ -195,8 +195,8 @@ export const LEVEL26_INTRO: TutorialStep[] = [
   },
 ];
 
-/** Level 21 brings in slick ice: a pushed load keeps sliding until something stops it. */
-export const LEVEL21_INTRO: TutorialStep[] = [
+/** Level 31 (eleventh in play order) brings in slick ice: a pushed load keeps sliding until something stops it. */
+export const LEVEL31_INTRO: TutorialStep[] = [
   {
     title: "Slick ice",
     text: "Polished ice is solid, but a load pushed onto it keeps sliding until something stops it: a boulder, another load, open water or the shore. You walk on it normally.",
@@ -272,7 +272,7 @@ export function tutorialFor(levelId: string, input: Input = "touch"): TutorialSt
   if (levelId === "level11") return level11Tutorial(input);
   if (levelId === "level12") return LEVEL12_INTRO;
   if (levelId === "level14") return LEVEL14_INTRO;
-  if (levelId === "level21") return LEVEL21_INTRO;
+  if (levelId === "level31") return LEVEL31_INTRO;
   if (levelId === "level26") return LEVEL26_INTRO;
   return null;
 }

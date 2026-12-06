@@ -71,7 +71,8 @@ describe("level 2 teaches reusing warmth", () => {
 });
 
 describe("the A* solver agrees with plain breadth-first search", () => {
-  for (const def of LEVEL_DEFS.filter((d) => (d.par ?? 0) <= 20 && (Number(d.id.slice(5)) <= 15 || (Number(d.id.slice(5)) >= 21 && Number(d.id.slice(5)) <= 24)))) { // later boards have too many states for the slow reference
+  const small = ["level1", "level2", "level3", "level4", "level7", "level8", "level11", "level14", "level31"]; // later boards have too many states for the slow reference
+  for (const def of LEVEL_DEFS.filter((d) => small.includes(d.id))) {
     it(`${def.id}: same par`, () => {
       const level = loadLevel(def);
       expect(solveBfs(level).solution!.length).toBe(solve(level).solution!.length);
@@ -80,7 +81,7 @@ describe("the A* solver agrees with plain breadth-first search", () => {
 });
 
 describe("levels for the two-warmth stone", () => {
-  for (const id of ["level11", "level12", "level13"]) {
+  for (const id of ["level11", "level12"]) {
     it(`${id}: needs capacity 2 (a one-warmth stone cannot finish it)`, () => {
       const def = LEVEL_DEFS.find((d) => d.id === id)!;
       expect(def.capacity).toBe(2);
@@ -92,7 +93,7 @@ describe("levels for the two-warmth stone", () => {
 });
 
 describe("slide levels", () => {
-  for (const id of ["level21", "level22", "level23", "level24", "level25"]) {
+  for (const id of ["level31", "level32", "level34", "level33", "level25"]) {
     it(`${id}: has slick ice, and the slide changes the answer (flat ground gives a different par or none)`, () => {
       const def = LEVEL_DEFS.find((d) => d.id === id)!;
       expect(def.tiles.some((t) => t.kind === "slide")).toBe(true);
@@ -104,7 +105,7 @@ describe("slide levels", () => {
 });
 
 describe("deep pond levels", () => {
-  for (const id of ["level26", "level27", "level28", "level29", "level30"]) {
+  for (const id of ["level26", "level28", "level39", "level41", "level40", "level42"]) {
     it(`${id}: has a deep pond, and the shortest solution takes it past what a shallow pond could hold`, () => {
       const def = LEVEL_DEFS.find((d) => d.id === id)!;
       expect(def.capacity).toBe(3);
@@ -127,7 +128,7 @@ describe("deep pond levels", () => {
 });
 
 describe("hearth levels", () => {
-  for (const id of ["level14", "level15"]) {
+  for (const id of ["level14", "level37", "level38", "level19", "level25"]) {
     it(`${id}: the shortest solution gives warmth to a hearth, and the gate opens only then`, () => {
       const level = loadLevel(LEVEL_DEFS.find((d) => d.id === id)!);
       expect(level.hearths.length).toBeGreaterThan(0);
@@ -155,6 +156,28 @@ describe("later levels take thinking, not just a short path", () => {
       expect(firstMoves(level, a.par!).some((m) => m.verdict === "dead")).toBe(true);
     }, 120_000);
   }
+
+  // Winter redesign targets (docs/plan-winter-redesign.md) for every level after slot 10 that is not an intro.
+  const INTROS = ["level31", "level11", "level12", "level14", "level26"];
+  // Two loads whose plans also differ in the order of crate and stove moves: the plan count is not capped.
+  const MANY_PLANS = ["level38", "level42"];
+  for (const def of LEVEL_DEFS.slice(10).filter((d) => !INTROS.includes(d.id))) {
+    it(`${def.id}: at least 3 legal first moves, one of them ruins the level${MANY_PLANS.includes(def.id) ? "" : ", at most 10 shortest plans"}`, () => {
+      const level = loadLevel(def);
+      const a = analyze(level, 2_000_000);
+      expect(a.par).toBe(def.par);
+      if (!MANY_PLANS.includes(def.id)) expect(a.optimalCount).toBeLessThanOrEqual(10);
+      const fm = firstMoves(level, a.par!, 2_000_000);
+      expect(fm.length).toBeGreaterThanOrEqual(3);
+      expect(fm.some((m) => m.verdict === "dead")).toBe(true);
+    }, 600_000);
+  }
+
+  it("the last three levels are the hardest of winter", () => {
+    const pars = LEVEL_DEFS.map((d) => d.par ?? 0);
+    const finale = pars.slice(-3);
+    expect(Math.min(...finale)).toBeGreaterThan(Math.max(...pars.slice(0, -3)));
+  });
 
   it("level 8 cannot be won without covering the plate", () => {
     const def = LEVEL_DEFS.find((d) => d.id === "level8")!;
