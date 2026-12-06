@@ -9,7 +9,7 @@ import { interpretKey } from "./ui/keys.ts";
 import { refusalText, SELF_TILE, TOO_FAR } from "./ui/messages.ts";
 import { PressGesture, dragDirection, mouseAction, pointerAction, type Input, type Intent, type Mode } from "./ui/pointer.ts";
 import { hintFor, previewOne, type TilePreview } from "./ui/preview.ts";
-import { Music } from "./ui/music.ts";
+import { Music, trackFor } from "./ui/music.ts";
 import { Progress, type Store } from "./ui/progress.ts";
 import { Session } from "./ui/session.ts";
 import { Tutorial, tutorialFor } from "./ui/tutorial.ts";
@@ -94,7 +94,7 @@ let winTimer = 0;
 const inTutorial = (): boolean => tutorial !== null && !tutorial.done;
 
 // ---------------------------------------------------------------- music
-const music = new Music(`${import.meta.env.BASE_URL}assets/music_winter.mp3`, progress.volume);
+const music = new Music(`${import.meta.env.BASE_URL}assets/${trackFor("winter")}`, progress.volume);
 function paintMusic(): void {
   const b = $("music");
   b.textContent = music.on ? "♪" : "♪̸";
@@ -654,6 +654,7 @@ function openLevel(i: number): void {
   const cap = Number(params.get("capacity"));
   if (params.has("test") && cap >= 1 && cap <= 3) level = { ...level, capacity: cap };
   progress.lastLevel = i;
+  music.setTrack(`${import.meta.env.BASE_URL}assets/${trackFor(level.season)}`);
   showScreen("game");
   session = new Session(level);
   mode = "walk";

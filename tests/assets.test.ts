@@ -85,3 +85,10 @@ describe("tiles", () => {
     expect(top("tile_ice_thin")).toBeLessThan(top("tile_ice_thick"));
   });
 });
+
+describe("music", () => {
+  it.each(["winter", "spring"] as const)("the %s loop exists (scripts/make-music.py)", async (season) => {
+    const { trackFor } = await import("../src/ui/music.ts");
+    expect(existsSync(`public/assets/${trackFor(season)}`)).toBe(true);
+  });
+});

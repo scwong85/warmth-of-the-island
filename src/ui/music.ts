@@ -1,5 +1,12 @@
-/** Background music: one looping track, off until the first tap (browsers require a gesture), mute remembered. */
+import type { Season } from "../rules/types.ts";
+
+/** Background music: one looping track per season, off until the first tap (browsers require a gesture), mute remembered. */
 const KEY = "warmth.music";
+
+/** The loop for a season, made by scripts/make-music.py. */
+export function trackFor(season: Season): string {
+  return `music_${season}.mp3`;
+}
 
 export class Music {
   private audio: HTMLAudioElement;
@@ -20,6 +27,14 @@ export class Music {
     } catch {
       return null;
     }
+  }
+
+  /** Switch to another loop (a new season). Keeps playing if music was playing. */
+  setTrack(url: string): void {
+    if (this.audio.src.endsWith(url)) return;
+    const playing = this.started && !this.audio.paused;
+    this.audio.src = url;
+    if (playing) void this.audio.play().catch(() => (this.started = false));
   }
 
   setVolume(v: number): void {
