@@ -217,7 +217,8 @@ async function desktop(browser, steps, steps2) {
   await page.click("#splash-play");
   check((await page.evaluate(() => window.__game.screen())) === "menu", "desktop: Play should open the level menu");
   check((await page.locator(".lvl.star").count()) === 2, "desktop: both levels should show a star after perfect runs");
-  check((await page.locator(".lvl:disabled").count()) === 35, "desktop: only levels 4 to 38 should be locked after finishing two");
+  const total = await page.locator(".lvl").count();
+  check((await page.locator(".lvl:disabled").count()) === total - 3, `desktop: only levels 4 to ${total} should be locked after finishing two`);
   await page.screenshot({ path: path.join(OUT, "m3-menu-done.png") });
   await page.click('.lvl[data-index="1"]');
   await page.waitForTimeout(400);
@@ -232,7 +233,7 @@ async function desktop(browser, steps, steps2) {
   await page.click("#opt-reset");
   await page.click("#opt-close");
   check(!(await page.isVisible("#options")), "desktop: Done should close the options");
-  check((await page.locator(".lvl:disabled").count()) === 37, "desktop: erasing progress should lock levels 2 to 38 again");
+  check((await page.locator(".lvl:disabled").count()) === (await page.locator(".lvl").count()) - 1, "desktop: erasing progress should lock every level but the first again");
   check((await page.locator(".lvl.done").count()) === 0, "desktop: erasing progress should clear the scores");
   await context.close();
 }

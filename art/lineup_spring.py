@@ -58,6 +58,11 @@ load("seed", (-5.5, front, L))
 load("shrub", (-3.3, front, L))
 load("keeper", (-1.1, front, 0.15))
 load("pine", (1.1, front, L))
+# act 2: a log afloat on the river, and frozen river ice with its current arrow
+load("tile_river", (xs[4], front, 0), scale_xy=S)
+load("log", (xs[4], front, 0.07 - 0.14))
+load("tile_ice_thin", (xs[5], front, 0), scale_xy=S)
+load("river_arrow", (xs[5], front, top_of("tile_ice_thin")))
 
 scene = bpy.context.scene
 scene.render.engine = "CYCLES"

@@ -1,6 +1,6 @@
 # Warmth of the Islands
 
-Cozy Nordic hex puzzle game in the browser. Design: docs/design.md. Status: docs/m0-report.md, docs/m1-report.md, docs/m2-report.md. Playtest: docs/playtest.md. UX/tutorial: docs/m3-ux.md. Levels: docs/levels.md. Screens: docs/m3-ux.md. Art: docs/m4-art.md. Backdrop briefs: docs/background-brief.md (winter), docs/background-brief-spring.md (spring; the backdrop is chosen per level season by `setBackdrop` in src/main.ts). Spring plan: docs/plan-spring.md (S0 built: the offset-only spring tiles; S1 built: spring act 1, levels spring1..spring8 after winter; S2: act 2, log and river, spring9..spring15). Planned next: docs/plan-multi-warmth.md (two-warmth stone and the drag gestures; hold timing was dropped).
+Cozy Nordic hex puzzle game in the browser. Design: docs/design.md. Status: docs/m0-report.md, docs/m1-report.md, docs/m2-report.md. Playtest: docs/playtest.md. UX/tutorial: docs/m3-ux.md. Levels: docs/levels.md. Screens: docs/m3-ux.md. Art: docs/m4-art.md. Backdrop briefs: docs/background-brief.md (winter), docs/background-brief-spring.md (spring; the backdrop is chosen per level season by `setBackdrop` in src/main.ts). Spring plan: docs/plan-spring.md (S0 built: the offset-only spring tiles; S1 built: spring act 1, levels spring1..spring8 after winter; S2 built: act 2, log and river, spring9..spring15). Planned next: docs/plan-multi-warmth.md (two-warmth stone and the drag gestures; hold timing was dropped).
 Work one milestone at a time; stop and ask for approval at the end of each.
 
 ## Commands
