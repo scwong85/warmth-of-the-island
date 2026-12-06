@@ -35,6 +35,7 @@ Work one milestone at a time; stop and ask for approval at the end of each.
 - Screens: title (`#splash`, loading bar, Play), level menu (`#menu`, chapters from src/chapters.ts), game, and an options modal, switched with `body[data-screen]`. Saved progress, best scores, tutorial flags and volume live in src/ui/progress.ts (tested, storage-failure safe). `?level=N` skips the title and menu.
 - Adding a level: put `levels/levelN.json`, register it in `src/levels.ts`, give it a `par` (its shortest solution, checked by tests/levels.test.ts), list it in a chapter in src/chapters.ts, and add a note in docs/levels.md. The win card must not appear under the finger on the last tap (it is delayed 700 ms).
 - Every refusal must say why (`explainRefusal` + `src/ui/messages.ts`); never show a bare "can't do that". Tutorial steps live in `src/ui/tutorial.ts` and are tested.
+- Tutorial cards: every reading step (`wait: ack`), intro cards and guided tutorials alike, opens as the centred dialog `#tip` over a dimmed board, with Next/Got it, Skip tutorial and Escape to dismiss; only steps that need a move on the board stay in the side coach card. A card that has just opened ignores taps for 450 ms, so the tap that opened it cannot close it. The Hide info button (`#info-btn`, saved as `Progress.infoHidden`) hides the level card details, hints and mouse help and keeps every button; tutorials still show.
 
 ## Art conventions
 - Every model comes from a script in art/. Never commit hand-edited GLBs.

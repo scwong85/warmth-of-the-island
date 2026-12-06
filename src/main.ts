@@ -283,17 +283,75 @@ function refresh(): void {
   renderCoach();
 }
 
-/** A tutorial made only of reading cards (a new idea, no moves to make) shows as a dialog in the middle of the board. */
-const introOnly = (): boolean => inTutorial() && tutorial!.steps.every((s) => s.wait.kind === "ack");
+/** A reading step of any tutorial (an intro card, or a guided tutorial's Next steps) shows as a dialog in the middle of the board. */
+const introOnly = (): boolean => inTutorial() && tutorial!.step.wait.kind === "ack";
+
+/** When the tutorial card last opened: the tap that made it open must not also close it (a phone sends a click after the touch). */
+let tipShownAt = 0;
+const tipFresh = (): boolean => performance.now() - tipShownAt < 450;
+
+/**
+ * Put the tutorial card where it hides least of what the step points at: the middle of the screen if that is clear,
+ * otherwise the top or the bottom. Without guides it keeps the keeper, the loads and the rings in view.
+ */
+function placeTip(): void {
+  const tip = $("tip");
+  const step = tutorial!.step;
+  const tiles: number[] = [];
+  const kinds = new Set(step.guides.map((g) => g.kind));
+  const all = step.guides.length === 0;
+  if (all || kinds.has("keeper")) tiles.push(session.state.player);
+  if (all || kinds.has("stove")) tiles.push(...session.state.objects.map((o) => o.tile));
+  if (all || kinds.has("goal")) tiles.push(...level.goals.map((g) => g.tile));
+  for (const g of step.guides) if (g.kind === "tile") tiles.push(tileFor(g.dir));
+  const pts = tiles.map((t) => view.tileToClient(t));
+  tip.style.margin = "0";
+  tip.style.right = "auto";
+  tip.style.bottom = "auto";
+  const W = window.innerWidth;
+  const H = window.innerHeight;
+  // the card's size for a width ("" is its normal width); the height follows the text
+  const size = (width: string): [number, number] => {
+    tip.style.width = width;
+    return [tip.offsetWidth, tip.offsetHeight];
+  };
+  const [w, h] = size("");
+  const side = Math.min(w, Math.max(220, $("left").getBoundingClientRect().width));
+  const [ws, hs] = size(`${side}px`);
+  // middle first, then above or below; then a narrow card over the left or right panels (on a phone the board fills the screen)
+  const options: { x: number; y: number; w: number; h: number; width: string }[] = [
+    { x: (W - w) / 2, y: (H - h) / 2, w, h, width: "" },
+    { x: (W - w) / 2, y: 12, w, h, width: "" },
+    { x: (W - w) / 2, y: H - h - 12, w, h, width: "" },
+    { x: 10, y: (H - hs) / 2, w: ws, h: hs, width: `${side}px` },
+    { x: W - ws - 10, y: (H - hs) / 2, w: ws, h: hs, width: `${side}px` },
+  ].map((o) => ({ ...o, x: Math.max(8, o.x), y: Math.max(8, o.y) }));
+  const covered = (o: { x: number; y: number; w: number; h: number }): number =>
+    pts.filter((p) => p.x > o.x - 30 && p.x < o.x + o.w + 30 && p.y > o.y - 45 && p.y < o.y + o.h + 30).length;
+  let best = options[0]!;
+  for (const o of options) if (covered(o) < covered(best)) best = o;
+  tip.style.width = best.width;
+  tip.style.left = `${best.x}px`;
+  tip.style.top = `${best.y}px`;
+}
 
 function renderCoach(): void {
   const coach = $("coach");
   const tip = introOnly();
+  document.body.classList.toggle("tutoring", inTutorial());
+  if (tip && !$("tip").classList.contains("show")) tipShownAt = performance.now();
   $("tip").classList.toggle("show", tip);
   $("tipveil").classList.toggle("show", tip);
   if (tip) {
-    $("tip-title").textContent = tutorial!.step.title;
-    $("tip-text").textContent = tutorial!.step.text;
+    const t = tutorial!;
+    const many = t.steps.length > 1;
+    const last = t.index === t.steps.length - 1;
+    $("tip-step").textContent = many ? `Tutorial ${t.index + 1} of ${t.steps.length}` : "New idea";
+    $("tip-title").textContent = t.step.title;
+    $("tip-text").textContent = t.step.text;
+    $("tip-ok").textContent = !many ? "Got it" : last ? "Let's go" : "Next";
+    $("tip-skip").style.display = many && !last ? "" : "none";
+    placeTip();
   }
   const showNotice = notice !== null && performance.now() < notice.until;
   coach.classList.toggle("bad", showNotice);
@@ -487,6 +545,7 @@ function setInput(next: Input): void {
 window.addEventListener("keydown", (e) => {
   if (e.code === "Escape") {
     if (optionsOpen()) closeOptions();
+    else if (screen === "game" && introOnly()) dismissTip();
     else if (screen === "game") showMenu();
     else if (screen === "menu") showScreen("splash");
     return;
@@ -718,7 +777,32 @@ $("coach-next").addEventListener("click", () => {
   else refresh();
 });
 $("coach-skip").addEventListener("click", () => endTutorial(true));
-$("tip-ok").addEventListener("click", () => $("coach-next").click());
+$("tip-ok").addEventListener("click", () => {
+  if (!tipFresh()) $("coach-next").click();
+});
+$("tip-skip").addEventListener("click", () => {
+  if (!tipFresh()) endTutorial(true);
+});
+
+/** Escape on the dialog: a single card is just read; a longer tutorial is skipped. */
+function dismissTip(): void {
+  if (tutorial && tutorial.steps.length > 1 && tutorial.index < tutorial.steps.length - 1) endTutorial(true);
+  else $("tip-ok").click();
+}
+
+/** Hide the info panels (level card, hints, mouse help) and keep only the buttons. Tutorials still show. */
+function setInfoHidden(hidden: boolean): void {
+  document.body.classList.toggle("noinfo", hidden);
+  const btn = $("info-btn");
+  btn.setAttribute("aria-pressed", String(hidden));
+  btn.setAttribute("aria-label", hidden ? "Show info panels" : "Hide info panels");
+  btn.title = hidden ? "Show info" : "Hide info";
+  btn.textContent = hidden ? "Show info" : "Hide info";
+  progress.infoHidden = hidden;
+  fitBoard();
+}
+$("info-btn").addEventListener("click", () => setInfoHidden(!document.body.classList.contains("noinfo")));
+setInfoHidden(progress.infoHidden);
 
 /** Keep the board clear of the HUD: fit it between the left column and the buttons. */
 function fitBoard(): void {
@@ -728,7 +812,10 @@ function fitBoard(): void {
   const right = window.innerWidth - $("controls").getBoundingClientRect().left + gap;
   view?.setInsets({ left, right, top: 0, bottom: 0 });
 }
-window.addEventListener("resize", fitBoard);
+window.addEventListener("resize", () => {
+  fitBoard();
+  if (introOnly()) placeTip();
+});
 window.addEventListener("orientationchange", fitBoard);
 
 // pointer type decides the controls even before the first click on the board

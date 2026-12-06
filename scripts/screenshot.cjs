@@ -18,6 +18,12 @@ const OUT = path.join(ROOT, "previews");
 const LETTER = { 0: "d", 1: "e", 2: "q", 3: "a", 4: "z", 5: "c" };
 const problems = [];
 const check = (cond, msg) => { if (!cond) problems.push(msg); };
+// a tutorial's reading steps show as the centred dialog (#tip); steps that need a move stay in the side card (#coach)
+const tutTitle = async (page) => ((await page.isVisible("#tip")) ? page.textContent("#tip-title") : page.textContent("#coach-title"));
+// a card that has just opened ignores taps for a moment (so the tap that opened it cannot close it), so wait before pressing it
+const tutNext = async (page, tap = false) => { const tip = await page.isVisible("#tip"); const id = tip ? "#tip-ok" : "#coach-next"; if (tip) await page.waitForTimeout(500); await (tap ? page.tap(id) : page.click(id)); };
+const tutSkipVisible = async (page) => (await page.isVisible("#tip-skip")) || (await page.isVisible("#coach-skip"));
+const tutSkip = async (page) => { const tip = await page.isVisible("#tip-skip"); if (tip) await page.waitForTimeout(500); await page.tap(tip ? "#tip-skip" : "#coach-skip"); };
 
 function solution(file = "levels/level1.json") {
   const out = execSync(`npm run -s solve -- ${file}`, { cwd: ROOT }).toString();
@@ -29,6 +35,7 @@ async function open(browser, contextOptions, label, url = PAGE_URL, classic = fa
   // phones default to tap + hold; the classic Walk/Warmth buttons are an option, which one flow below checks
   if (classic) await context.addInitScript(() => localStorage.setItem("warmth.touchScheme", "buttons"));
   const page = await context.newPage();
+  page.setDefaultTimeout(8000);
   page.on("console", (m) => { if (m.type() === "error") problems.push(`${label} console: ${m.text()}`); });
   page.on("response", (r) => { if (r.status() >= 400) problems.push(`${label} HTTP ${r.status()}: ${r.url()}`); });
   page.on("pageerror", (e) => problems.push(`${label} pageerror: ${e.message}`));
@@ -36,6 +43,13 @@ async function open(browser, contextOptions, label, url = PAGE_URL, classic = fa
   await page.waitForFunction(() => window.__game && window.__game.ready(), null, { timeout: 30000 });
   await page.waitForTimeout(800);
   return { context, page };
+}
+
+/** The "This is you" card must not hide the keeper it points at. */
+async function notCovered(page, label) {
+  const me = await page.evaluate(() => window.__game.self());
+  const b = await page.locator("#tip").boundingBox();
+  check(b && !(me.x > b.x && me.x < b.x + b.width && me.y > b.y - 30 && me.y < b.y + b.height), `${label}: the tutorial card covers the keeper`);
 }
 
 /** Keyboard: plain key walks, Shift takes, Alt gives. */
@@ -56,7 +70,8 @@ async function checkBoard(page, label, vp) {
 
 async function desktop(browser, steps, steps2) {
   const { context, page } = await open(browser, { viewport: { width: 1100, height: 700 } }, "desktop");
-  check((await page.textContent("#coach-title")) === "This is you", "desktop: tutorial should start on load");
+  check((await tutTitle(page)) === "This is you", "desktop: tutorial should start on load");
+  await notCovered(page, "desktop");
   check(await page.isVisible(".tag.keeper"), "desktop: the You tag should show");
   check(!(await page.isVisible("#mode")), "desktop: no Walk/Warmth switch with a mouse");
   check(await page.isVisible("#mouse-help"), "desktop: the mouse help should show");
@@ -65,14 +80,14 @@ async function desktop(browser, steps, steps2) {
 
   // the mouse tutorial: left-click to walk, right-click to take and give, no Warmth button step
   const at = async (fn, ...a) => page.evaluate(fn, ...a);
-  for (let i = 0; i < 3; i++) await page.click("#coach-next");
-  check((await page.textContent("#coach-title")) === "Walk", "desktop: tutorial should reach Walk");
+  for (let i = 0; i < 3; i++) await tutNext(page);
+  check((await tutTitle(page)) === "Walk", "desktop: tutorial should reach Walk");
   const east = await at(() => window.__game.neighbor(0));
   await page.mouse.click(east.x, east.y, { button: "right" });
   check((await movesOf(page)) === 0, "desktop: right-click should not walk");
   await page.mouse.click(east.x, east.y);
   check((await movesOf(page)) === 1, "desktop: left-click walks in the tutorial");
-  check((await page.textContent("#coach-title")) === "Take warmth", "desktop: no mode step on a mouse");
+  check((await tutTitle(page)) === "Take warmth", "desktop: no mode step on a mouse");
   const n2 = await at(() => window.__game.neighbor(2));
   await page.mouse.click(n2.x, n2.y);
   check((await page.textContent("#bubble")).toLowerCase().includes("right-click"), "desktop: left-click on a take step says to right-click");
@@ -86,8 +101,8 @@ async function desktop(browser, steps, steps2) {
   check((await movesOf(page)) === 2, "desktop: right-click must not give");
   await page.mouse.click(sw.x, sw.y, { button: "middle" });
   check((await movesOf(page)) === 3, "desktop: middle-click gives");
-  await page.click("#coach-next");
-  check((await page.textContent("#coach-title")).includes("stove"), "desktop: coach should switch to the goal hint");
+  await tutNext(page);
+  check((await tutTitle(page)).includes("stove"), "desktop: coach should switch to the goal hint");
   await page.screenshot({ path: path.join(OUT, "m3-start.png") });
   await page.click("#restart");
   check((await movesOf(page)) === 0, "desktop: restart should reset moves");
@@ -180,6 +195,7 @@ async function desktop(browser, steps, steps2) {
   await page.keyboard.press("d"); // keys do nothing behind the dialog
   check((await movesOf(page)) === 0, "desktop: nothing acts behind the intro dialog");
   await page.screenshot({ path: path.join(OUT, "m3-level2-intro.png") });
+  await page.waitForTimeout(500);
   await page.click("#tip-ok");
   await checkBoard(page, "desktop level 2", page.viewportSize());
   await page.screenshot({ path: path.join(OUT, "m3-level2-start.png") });
@@ -230,11 +246,12 @@ async function phone(browser, deviceName, steps, steps2, shot) {
   check(await page.evaluate(() => matchMedia("(pointer: coarse)").matches), `${label}: expected a coarse pointer`);
   check(await page.isVisible("#mode"), `${label}: the Walk/Warmth switch should show on touch`);
   check(!(await page.isVisible("#mouse-help")), `${label}: no mouse help on touch`);
-  check((await page.textContent("#coach-title")) === "This is you", `${label}: tutorial should start`);
+  check((await tutTitle(page)) === "This is you", `${label}: tutorial should start`);
+  await notCovered(page, label);
   await page.screenshot({ path: path.join(OUT, `m3-${shot}-tutorial.png`) });
 
   // controls are big enough and on screen
-  for (const id of ["#mode-walk", "#mode-warmth", "#undo", "#restart", "#help-btn", "#music", "#coach-next", "#coach-skip", "#btn-menu", "#btn-options"]) {
+  for (const id of ["#mode-walk", "#mode-warmth", "#undo", "#restart", "#help-btn", "#music", "#tip-ok", "#tip-skip", "#info-btn", "#btn-menu", "#btn-options"]) {
     const b = await page.locator(id).boundingBox();
     check(b && b.height >= 44 && b.width >= 44, `${label}: ${id} is smaller than 44px`);
     check(b && b.x >= 0 && b.y >= 0 && b.x + b.width <= vp.width && b.y + b.height <= vp.height, `${label}: ${id} is off screen`);
@@ -243,8 +260,8 @@ async function phone(browser, deviceName, steps, steps2, shot) {
 
   // the tutorial, by taps only
   const tapNeighbor = async (d) => { const p = await page.evaluate((x) => window.__game.neighbor(x), d); await page.touchscreen.tap(p.x, p.y); await page.waitForTimeout(80); };
-  for (let i = 0; i < 3; i++) { await page.tap("#coach-next"); await page.waitForTimeout(60); }
-  check((await page.textContent("#coach-title")) === "Walk", `${label}: tutorial should reach the Walk step`);
+  for (let i = 0; i < 3; i++) { await tutNext(page, true); await page.waitForTimeout(60); }
+  check((await tutTitle(page)) === "Walk", `${label}: tutorial should reach the Walk step`);
   await tapNeighbor(0);
   check((await movesOf(page)) === 1, `${label}: tutorial walk should count`);
   await page.tap("#mode-warmth");
@@ -253,8 +270,10 @@ async function phone(browser, deviceName, steps, steps2, shot) {
   await page.screenshot({ path: path.join(OUT, `m3-${shot}-give.png`) });
   await tapNeighbor(4);
   check((await movesOf(page)) === 3, `${label}: tutorial give should count`);
-  await page.tap("#coach-next");
-  check((await page.textContent("#coach-title")).includes("stove"), `${label}: coach should switch to the goal hint`);
+  await page.waitForTimeout(300);
+  check(await page.isVisible("#tip"), `${label}: the Your turn card must stay open after the tap that opened it`);
+  await tutNext(page, true);
+  check((await tutTitle(page)).includes("stove"), `${label}: coach should switch to the goal hint`);
   await page.screenshot({ path: path.join(OUT, `m3-${shot}-start.png`) });
   await page.tap("#restart");
   check((await movesOf(page)) === 0, `${label}: restart after the tutorial should work`);
@@ -280,8 +299,8 @@ async function phone(browser, deviceName, steps, steps2, shot) {
   await page.tap("#restart");
   check((await movesOf(page)) === 0, `${label}: restart button should work by tap`);
   await page.tap("#help-btn");
-  check((await page.textContent("#coach-title")) === "This is you", `${label}: tutorial button should replay the tutorial`);
-  await page.tap("#coach-skip");
+  check((await tutTitle(page)) === "This is you", `${label}: tutorial button should replay the tutorial`);
+  await tutSkip(page);
 
   // level 2 through the next-level arrow (unlocked by finishing level 1)
   await page.tap("#btn-menu");
@@ -291,6 +310,7 @@ async function phone(browser, deviceName, steps, steps2, shot) {
   await page.waitForTimeout(500);
   check((await page.textContent("#lvl-num")) === "Winter 2 of 30", `${label}: the level 2 card should open level 2`);
   check((await page.textContent("#tip-title")) === "A longer crossing", `${label}: level 2 intro should show`);
+  await page.waitForTimeout(500);
   await page.tap("#tip-ok");
   await checkBoard(page, `${label} level 2`, vp);
   await page.screenshot({ path: path.join(OUT, `m3-${shot}-level2.png`) });
@@ -331,12 +351,12 @@ async function holdPhone(browser, steps) {
   check(!(await page.isVisible("#mode")), `${label}: no Walk/Warmth switch with tap + drag`);
   check(await page.isVisible("#mouse-help"), `${label}: the tap/drag help should show`);
   check((await page.textContent("#mh-r-key")) === "in", `${label}: help should name the drag-in gesture`);
-  check((await page.textContent("#coach-title")) === "This is you", `${label}: tutorial should start`);
-  for (let i = 0; i < 3; i++) { await page.tap("#coach-next"); await page.waitForTimeout(60); }
-  check((await page.textContent("#coach-title")) === "Walk", `${label}: tutorial should reach Walk (no mode step)`);
+  check((await tutTitle(page)) === "This is you", `${label}: tutorial should start`);
+  for (let i = 0; i < 3; i++) { await tutNext(page, true); await page.waitForTimeout(60); }
+  check((await tutTitle(page)) === "Walk", `${label}: tutorial should reach Walk (no mode step)`);
   await tap(0);
   check((await movesOf(page)) === 1, `${label}: a tap should walk`);
-  check((await page.textContent("#coach-title")) === "Take warmth", `${label}: next step should be Take warmth`);
+  check((await tutTitle(page)) === "Take warmth", `${label}: next step should be Take warmth`);
   await tap(2); // a tap is not a take
   check((await movesOf(page)) === 1, `${label}: a tap must not take warmth`);
   await send("touchStart", await at(2)); // pressing and holding does nothing either
@@ -350,7 +370,7 @@ async function holdPhone(browser, steps) {
   check((await movesOf(page)) === 2, `${label}: dragging toward with a full stone should be refused`);
   await drag(4, true); // drag away: give
   check((await movesOf(page)) === 3, `${label}: dragging away should give warmth`);
-  await page.tap("#coach-next");
+  await tutNext(page, true);
   await page.tap("#restart");
   // the whole level with taps and drags, no switching
   for (let i = 0; i < steps.length; i++) {
@@ -373,8 +393,8 @@ async function multiPhone(browser) {
   const client = await context.newCDPSession(page);
   const { tap, drag } = touchTools(client, page);
   const stone = () => page.textContent("#stone-text");
-  await page.tap("#coach-skip");
-  for (let i = 0; i < 3 && (await page.isVisible("#coach-skip")); i++) await page.tap("#coach-skip");
+  await tutSkip(page);
+  for (let i = 0; i < 3 && (await tutSkipVisible(page)); i++) await tutSkip(page);
   await page.waitForTimeout(200);
   await tap(0);
   check((await movesOf(page)) === 1, `${label}: tap walks`);
@@ -406,16 +426,16 @@ async function level11Phone(browser) {
     await send("touchEnd");
     await page.waitForTimeout(200);
   };
-  check((await page.textContent("#coach-title")) === "A bigger stone", `${label}: intro should show`);
-  await page.tap("#coach-next");
+  check((await tutTitle(page)) === "A bigger stone", `${label}: intro should show`);
+  await tutNext(page, true);
   await tap(5); await tap(0); await tap(1);
-  check((await page.textContent("#coach-title")) === "Take warmth", `${label}: should reach the take step (${await page.textContent("#coach-title")})`);
+  check((await tutTitle(page)) === "Take warmth", `${label}: should reach the take step (${await tutTitle(page)})`);
   await dragIn(0);
   await tap(0);
   await dragIn(0);
   check((await page.textContent("#stone-text")).includes("full"), `${label}: the stone should be full (${await page.textContent("#stone-text")})`);
   await page.screenshot({ path: path.join(OUT, "m3-level11.png") });
-  await page.tap("#coach-next");
+  await tutNext(page, true);
   for (const d of [3, 4, 3, 2, 0, 0, 0, 0, 0]) await tap(d);
   await page.waitForTimeout(1000);
   check(await page.isVisible("#win"), `${label}: the win panel should show`);
@@ -428,6 +448,7 @@ async function hearthLevel(browser, steps) {
   const label = "desktop (level 17, hearth)";
   const { context, page } = await open(browser, { viewport: { width: 1100, height: 700 } }, label, PAGE_URL.replace("level=1", "level=17"));
   check((await page.textContent("#tip-title")) === "A cold hearth", `${label}: intro should show`);
+  await page.waitForTimeout(500);
   await page.click("#tip-ok");
   await page.screenshot({ path: path.join(OUT, "m3-hearth-cold.png") });
   await page.keyboard.press("Alt+D"); // nothing to give yet: refused with a reason
@@ -450,6 +471,7 @@ async function slideLevel(browser, steps, n = 11, title = "Slick ice", shot = "m
   const label = `desktop (level ${n}, ${title})`;
   const { context, page } = await open(browser, { viewport: { width: 1100, height: 700 } }, label, PAGE_URL.replace("level=1", `level=${n}`));
   check((await page.textContent("#tip-title")) === title, `${label}: intro should show`);
+  await page.waitForTimeout(500);
   await page.click("#tip-ok");
   await page.screenshot({ path: path.join(OUT, shot) });
   for (const [type, dir] of steps) { await page.keyboard.press(keyFor(type, LETTER[dir])); await page.waitForTimeout(60); }
@@ -476,24 +498,35 @@ async function springLevels(browser, steps) {
   const label = "desktop (spring 1, snowbanks)";
   const vp = { width: 1100, height: 700 };
   const { context, page } = await open(browser, { viewport: vp }, label, PAGE_URL.replace("level=1", "level=31"));
-  check((await page.textContent("#coach-title")) === "Spring is coming", `${label}: the spring tutorial should start (${await page.textContent("#coach-title")})`);
+  check((await tutTitle(page)) === "Spring is coming" && (await page.isVisible("#tip")), `${label}: the spring tutorial should open as a centred card (${await tutTitle(page)})`);
   await checkBoard(page, label, vp);
   await page.screenshot({ path: path.join(OUT, "m3-spring1.png") });
-  for (let i = 0; i < 2; i++) await page.click("#coach-next");
+  for (let i = 0; i < 2; i++) await tutNext(page);
   for (let i = 0; i < 6; i++) {
     const [type, dir] = steps[i];
     await page.keyboard.press(keyFor(type, LETTER[dir]));
     await page.waitForTimeout(80);
   }
-  check((await page.textContent("#coach-title")) === "Your turn", `${label}: the tutorial should reach Your turn (${await page.textContent("#coach-title")})`);
+  check((await tutTitle(page)) === "Your turn", `${label}: the tutorial should reach Your turn (${await tutTitle(page)})`);
   check((await movesOf(page)) === 6, `${label}: 6 guided moves expected, got ${await movesOf(page)}`);
   await page.waitForTimeout(300);
   await page.screenshot({ path: path.join(OUT, "m3-spring1-slush.png") });
-  await page.click("#coach-next");
+  await tutNext(page);
   for (const [type, dir] of steps.slice(6)) { await page.keyboard.press(keyFor(type, LETTER[dir])); await page.waitForTimeout(60); }
   await page.waitForTimeout(1000);
   check((await movesOf(page)) === steps.length, `${label}: moves should be ${steps.length}, got ${await movesOf(page)}`);
   check(await page.isVisible("#win"), `${label}: win panel should show`);
+  await page.click("#win-restart");
+  await page.click("#info-btn");
+  check(!(await page.isVisible("#coach")) && !(await page.isVisible("#mouse-help")) && !(await page.isVisible("#stone")), `${label}: Hide info should hide the info panels`);
+  check((await page.isVisible("#undo")) && (await page.isVisible("#btn-menu")) && (await page.isVisible("#info-btn")), `${label}: Hide info keeps the buttons`);
+  await page.screenshot({ path: path.join(OUT, "m3-noinfo.png") });
+  await page.click("#help-btn");
+  check(await page.isVisible("#tip"), `${label}: a tutorial still shows with the info hidden`);
+  await page.keyboard.press("Escape");
+  check(!(await page.isVisible("#tip")), `${label}: Escape dismisses the tutorial card`);
+  await page.click("#info-btn");
+  check((await page.isVisible("#coach")) && (await page.isVisible("#mouse-help")), `${label}: Show info brings the panels back`);
   await context.close();
   for (let n = 32; n <= 38; n++) {
     const l = `desktop (level ${n}, spring)`;
@@ -551,7 +584,7 @@ async function screens(browser) {
   await page.tap('.lvl[data-index="0"]');
   await page.waitForTimeout(500);
   check((await page.evaluate(() => window.__game.screen())) === "game", `${label}: the level 1 card starts the game`);
-  check((await page.textContent("#coach-title")) === "This is you", `${label}: first visit shows the tutorial`);
+  check((await tutTitle(page)) === "This is you", `${label}: first visit shows the tutorial`);
   await context.close();
 }
 

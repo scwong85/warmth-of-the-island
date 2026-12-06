@@ -12,6 +12,7 @@ const K = {
   seen: (id: string) => `warmth.tutorialSeen.${id}`,
   volume: "warmth.volume",
   touch: "warmth.touchScheme",
+  info: "warmth.infoHidden",
 };
 
 /**
@@ -133,6 +134,15 @@ export class Progress {
 
   set touchScheme(v: "hold" | "buttons") {
     this.write(K.touch, v);
+  }
+
+  /** The info panels (level card, hints, mouse help) are hidden; only the buttons show. */
+  get infoHidden(): boolean {
+    return this.read(K.info) === "1";
+  }
+
+  set infoHidden(v: boolean) {
+    this.write(K.info, v ? "1" : "0");
   }
 
   /** Music volume 0..1. */

@@ -92,6 +92,17 @@ describe("Progress", () => {
     expect(p.lastLevel).toBe(2);
   });
 
+  it("remembers whether the info panels are hidden, defaulting to shown", () => {
+    const store = new Map<string, string>();
+    const mem = { getItem: (k: string) => store.get(k) ?? null, setItem: (k: string, v: string) => void store.set(k, v), removeItem: (k: string) => void store.delete(k) };
+    const p = new Progress(mem, ["level1"]);
+    expect(p.infoHidden).toBe(false);
+    p.infoHidden = true;
+    expect(new Progress(mem, ["level1"]).infoHidden).toBe(true);
+    p.infoHidden = false;
+    expect(new Progress(mem, ["level1"]).infoHidden).toBe(false);
+  });
+
   it("clamps the volume", () => {
     const p = new Progress(memoryStore(), ids);
     p.volume = 4;

@@ -139,9 +139,16 @@
       .card.show { display: block; }
       #tipveil { position: absolute; inset: 0; background: rgba(20, 28, 40, .35); z-index: 5; display: none; }
       #tipveil.show { display: block; }
-      #tip { z-index: 7; text-align: left; }
+      #tip { z-index: 7; text-align: left; background: #f6f1e7; }
       #tip .step { font-size: 11px; text-transform: uppercase; letter-spacing: .05em; opacity: .65; margin-bottom: 2px; }
-      #tip-ok { background: var(--ink); color: #fff; border-color: var(--ink); font-weight: 600; width: 100%; min-height: 44px; }
+      #tip .row { display: flex; gap: 6px; margin-top: 10px; }
+      #tip-ok { background: var(--ink); color: #fff; border-color: var(--ink); font-weight: 600; flex: 2; min-height: 44px; }
+      #tip-skip { flex: 1; font-size: 13px; }
+      /* the board's tags and arrows stay bright above the dimmed board while a tutorial card is open */
+      body:has(#tipveil.show) #overlay { z-index: 6; }
+      #info-btn { flex: 1; padding: 0 4px; font-size: 14px; }
+      #info-btn[aria-pressed="true"] { background: var(--ink); color: #fff; border-color: var(--ink); }
+      body.noinfo #top .sub, body.noinfo #stone, body.noinfo #mouse-help, body.noinfo:not(.tutoring) #coach { display: none !important; }
       .card h2 { margin: 0 0 6px; font-size: 18px; }
       .card p { margin: 6px 0; }
       .card .row { display: flex; gap: 8px; margin-top: 10px; }
@@ -263,8 +270,9 @@
       </div>
       <button id="undo" type="button">Undo</button>
       <button id="restart" type="button">Restart</button>
+      <button id="help-btn" type="button">Tutorial</button>
       <div id="tut-row">
-        <button id="help-btn" type="button">Tutorial</button>
+        <button id="info-btn" type="button" aria-pressed="false" aria-label="Hide info panels" title="Hide info">Hide info</button>
         <button id="music" type="button" aria-label="Music on or off">♪</button>
       </div>
     </div>
@@ -276,7 +284,7 @@
       <div class="step" id="tip-step">New idea</div>
       <h2 id="tip-title"></h2>
       <p id="tip-text"></p>
-      <div class="row"><button id="tip-ok" type="button">Got it</button></div>
+      <div class="row"><button id="tip-skip" type="button">Skip tutorial</button><button id="tip-ok" type="button">Got it</button></div>
     </div>
 
     <div id="win" class="card panel">
