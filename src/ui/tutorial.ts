@@ -342,6 +342,61 @@ export const SPRING3_INTRO: TutorialStep[] = [
   },
 ];
 
+/** Spring 9 brings in the driftwood log: walk the log round to the channel, push it in and step onto it. */
+export const SPRING9_ACTIONS: [Dir, string][] = [
+  [0, "Walk into the log to push it, like a crate. Logs are light: thin ice carries them too."],
+  [1, "Walk round it."],
+  [5, "Push it down toward the channel."],
+  [4, "Walk round again."],
+  [0, "Push it along."],
+  [5, "One more step round."],
+  [1, "Push it into the open water. It floats there instead of sinking."],
+  [1, "A floating log is a bridge. Step onto it: walking into a floating log never pushes it."],
+];
+
+export function spring9Tutorial(): TutorialStep[] {
+  return [
+    {
+      title: "Driftwood",
+      text: "The crate is across the channel, and your warmstone is already full, so you cannot freeze the water. A log washed up on the shore. Logs float.",
+      guides: [{ kind: "stove" }, { kind: "goal" }],
+      wait: { kind: "ack" },
+    },
+    ...SPRING9_ACTIONS.map(([dir, text], i): TutorialStep => ({
+      title: i === SPRING9_ACTIONS.length - 1 ? "Step onto the log" : i % 2 === 0 ? "Push the log" : "Walk",
+      text,
+      guides: [{ kind: "tile", dir }],
+      wait: { kind: "action", type: "move", dir },
+    })),
+    {
+      title: "Your turn",
+      text: "Cross to the far shore. Melt the snow in the crate's way with the warmth you carry, then push the crate onto the ring.",
+      guides: [],
+      wait: { kind: "ack" },
+    },
+  ];
+}
+
+/** Spring 11 brings in the river. */
+export const SPRING11_INTRO: TutorialStep[] = [
+  {
+    title: "The river",
+    text: "Arrows show the river's flow. After a push, take or give, a floating log drifts downstream until ice, rock, the bank or another log stops it. Freeze a tile ahead to choose where.",
+    guides: [{ kind: "stove" }, { kind: "goal" }],
+    wait: { kind: "ack" },
+  },
+];
+
+/** Spring 12: riding a log. */
+export const SPRING12_INTRO: TutorialStep[] = [
+  {
+    title: "Ride the log",
+    text: "Stand on a floating log and you drift with it. Melt the ice dam ahead while you stand on the log, and the river carries you both.",
+    guides: [{ kind: "stove" }, { kind: "goal" }],
+    wait: { kind: "ack" },
+  },
+];
+
 export function tutorialFor(levelId: string, input: Input = "touch"): TutorialStep[] | null {
   if (levelId === "level1") return input === "mouse" ? LEVEL1_TUTORIAL_MOUSE : input === "hold" ? LEVEL1_TUTORIAL_HOLD : LEVEL1_TUTORIAL;
   if (levelId === "level2") return LEVEL2_INTRO;
@@ -357,6 +412,9 @@ export function tutorialFor(levelId: string, input: Input = "touch"): TutorialSt
   if (levelId === "spring1") return spring1Tutorial(input);
   if (levelId === "spring2") return SPRING2_INTRO;
   if (levelId === "spring3") return SPRING3_INTRO;
+  if (levelId === "spring9") return spring9Tutorial();
+  if (levelId === "spring11") return SPRING11_INTRO;
+  if (levelId === "spring12") return SPRING12_INTRO;
   return null;
 }
 

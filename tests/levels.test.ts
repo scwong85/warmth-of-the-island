@@ -205,16 +205,39 @@ describe.runIf(process.env.LEVEL_TARGETS === "1")("winter redesign targets", () 
   }
 });
 
-/** The same board with every tile of one spring kind turned into its winter twin at the same offset. */
-function winterTwin(def: LevelDef, kind: "snowbank" | "rotten" | "slide"): LevelDef {
+type SpringNew = "snowbank" | "rotten" | "slide" | "river" | "log";
+/**
+ * The same board with one spring kind turned into its winter twin at the same offset: snowbank, rotten ice and river
+ * to plain water, slide to land, and every log to a crate.
+ */
+function winterTwin(def: LevelDef, kind: SpringNew): LevelDef {
+  if (kind === "log") return { ...def, objects: def.objects.map((o) => (o.type === "log" ? { ...o, type: "crate" } : o)) };
   return {
     ...def,
-    tiles: def.tiles.map((t) => (t.kind !== kind ? t : kind === "slide" ? { q: t.q, r: t.r, kind: "land" } : { ...t, kind: "water" })),
+    tiles: def.tiles.map((t) => {
+      if (t.kind !== kind) return t;
+      if (kind === "slide") return { q: t.q, r: t.r, kind: "land" };
+      const { dir: _dir, ...rest } = t;
+      return { ...rest, kind: "water" };
+    }),
   };
 }
 
+/** Par of a level's winter twin, or null when the twin cannot be won (or cannot even start, like a crate afloat). */
+function twinPar(def: LevelDef, kind: SpringNew): number | null {
+  let level;
+  try {
+    level = loadLevel(winterTwin(def, kind));
+  } catch {
+    return null;
+  }
+  const r = solve(level, 2_000_000);
+  expect(r.truncated).toBe(false);
+  return r.solution?.length ?? null;
+}
+
 /** Spring act 1 (docs/plan-spring.md, slots 1 to 8): each new tile is load-bearing, and the sun stone is lit where it appears. */
-const SPRING_ACT1: { id: string; par: [number, number]; plans: number; tiles: ("snowbank" | "rotten" | "slide")[] }[] = [
+const SPRING_ACT1: { id: string; par: [number, number]; plans: number; tiles: SpringNew[] }[] = [
   { id: "spring1", par: [14, 18], plans: 99, tiles: ["snowbank"] },
   { id: "spring2", par: [20, 24], plans: 10, tiles: ["snowbank"] },
   { id: "spring3", par: [20, 25], plans: 10, tiles: ["rotten"] },
@@ -240,9 +263,7 @@ describe("spring act 1", () => {
     });
     for (const kind of row.tiles) {
       it(`${row.id}: the ${kind} is load-bearing (its winter twin changes par)`, () => {
-        const r = solve(loadLevel(winterTwin(def, kind)), 2_000_000);
-        expect(r.truncated).toBe(false);
-        expect(r.solution?.length ?? null).not.toBe(def.par);
+        expect(twinPar(def, kind)).not.toBe(def.par);
       }, 120_000);
     }
     const level = loadLevel(def);
@@ -267,6 +288,61 @@ describe.runIf(process.env.LEVEL_TARGETS === "1")("spring act 1 targets", () => 
       const fm = firstMoves(level, a.par!, 2_000_000);
       expect(fm.length).toBeGreaterThanOrEqual(3);
       expect(fm.some((m) => m.verdict === "dead")).toBe(true);
+    }, 600_000);
+  }
+});
+
+/** Spring act 2 (slots 9 to 15): the driftwood log and the river, on a stone of two. */
+const SPRING_ACT2: { id: string; par: [number, number]; plans: number; tiles: SpringNew[]; ride?: boolean }[] = [
+  { id: "spring9", par: [16, 20], plans: 99, tiles: ["log"] },
+  { id: "spring10", par: [24, 28], plans: 8, tiles: ["log"] },
+];
+
+describe("spring act 2", () => {
+  it("follows act 1, in plan order", () => {
+    const ids = LEVEL_DEFS.map((d) => d.id);
+    const at = ids.indexOf("spring8") + 1;
+    expect(ids.slice(at, at + SPRING_ACT2.length)).toEqual(SPRING_ACT2.map((r) => r.id));
+  });
+  for (const row of SPRING_ACT2) {
+    const def = LEVEL_DEFS.find((d) => d.id === row.id)!;
+    it(`${row.id}: spring season, par in ${row.par.join("-")}, stone of two`, () => {
+      expect(def.season).toBe("spring");
+      expect(def.par).toBeGreaterThanOrEqual(row.par[0]);
+      expect(def.par).toBeLessThanOrEqual(row.par[1]);
+      expect(def.capacity).toBe(2);
+    });
+    for (const kind of row.tiles) {
+      it(`${row.id}: the ${kind} is load-bearing (its winter twin changes par)`, () => {
+        expect(twinPar(def, kind)).not.toBe(def.par);
+      }, 120_000);
+    }
+    if (row.ride) {
+      it(`${row.id}: the shortest solution rides a log downstream`, () => {
+        const level = loadLevel(def);
+        let s = level.initial;
+        let rode = false;
+        for (const a of solve(level).solution!) {
+          const target = level.neighbors[s.player]![a.dir]!;
+          const next = step(level, s, a)!;
+          if (next.player !== (a.type === "move" ? target : s.player)) rode = true;
+          s = next;
+        }
+        expect(rode).toBe(true);
+      });
+    }
+  }
+});
+
+describe.runIf(process.env.LEVEL_TARGETS === "1")("spring act 2 targets", () => {
+  for (const [i, row] of SPRING_ACT2.entries()) {
+    it(`${row.id}: at most ${row.plans} shortest plans, 3+ first moves, one dead`, () => {
+      const level = loadLevel(LEVEL_DEFS.find((d) => d.id === row.id)!);
+      const a = analyze(level, 2_000_000);
+      expect(a.optimalCount).toBeLessThanOrEqual(row.plans);
+      const fm = firstMoves(level, a.par!, 2_000_000);
+      expect(fm.length).toBeGreaterThanOrEqual(i === 6 ? 4 : 3);
+      expect(fm.filter((m) => m.verdict === "dead").length).toBeGreaterThanOrEqual(i === 6 ? 2 : 1);
     }, 600_000);
   }
 });

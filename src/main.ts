@@ -164,6 +164,8 @@ function refresh(): void {
   const chapter = CHAPTERS.find((c) => c.levels.includes(level.id));
   $("lvl-num").textContent = chapter ? `${chapter.name} ${chapter.levels.indexOf(level.id) + 1} of ${chapter.levels.length}` : `Level ${index + 1} of ${LEVELS.length}`;
   $("level-name").textContent = level.name;
+  const load = state.objects.find((o) => o.id === level.goals[0]!.object)?.type ?? "stove";
+  tags.stove.textContent = load[0]!.toUpperCase() + load.slice(1); // the tag names the load with the first goal
   $("moves").textContent = String(session.moves);
   const full = state.carried >= level.capacity;
   $("stone").classList.toggle("full", full);
@@ -860,6 +862,7 @@ if (params.has("test")) {
     screen: () => screen,
     levelId: () => level.id,
     self: () => view.tileToClient(session.state.player),
+    onLog: () => session.state.objects.some((o) => o.type === "log" && o.tile === session.state.player),
     tiles: () => level.coords.map((_, i) => view.tileToClient(i)),
     neighbor: (dir: Dir) => {
       const t = tileFor(dir);

@@ -5,7 +5,7 @@ import { REFUSAL_TEXT } from "../src/ui/messages.ts";
 import { LEVEL_DEFS } from "../src/levels.ts";
 import { hintFor, previewActions } from "../src/ui/preview.ts";
 import { Session } from "../src/ui/session.ts";
-import { LEVEL1_TUTORIAL, LEVEL1_TUTORIAL_HOLD, LEVEL1_TUTORIAL_MOUSE, LEVEL2_INTRO, LEVEL3_INTRO, LEVEL4_INTRO, LEVEL7_INTRO, LEVEL8_INTRO, LEVEL12_INTRO, LEVEL14_INTRO, LEVEL31_INTRO, LEVEL26_INTRO, SPRING2_INTRO, SPRING3_INTRO, Tutorial, level11Tutorial, spring1Tutorial, tutorialFor } from "../src/ui/tutorial.ts";
+import { LEVEL1_TUTORIAL, LEVEL1_TUTORIAL_HOLD, LEVEL1_TUTORIAL_MOUSE, LEVEL2_INTRO, LEVEL3_INTRO, LEVEL4_INTRO, LEVEL7_INTRO, LEVEL8_INTRO, LEVEL12_INTRO, LEVEL14_INTRO, LEVEL31_INTRO, LEVEL26_INTRO, SPRING2_INTRO, SPRING3_INTRO, SPRING11_INTRO, SPRING12_INTRO, Tutorial, spring9Tutorial, level11Tutorial, spring1Tutorial, tutorialFor } from "../src/ui/tutorial.ts";
 
 const level = loadLevel(level1Def as LevelDef);
 
@@ -79,6 +79,35 @@ describe("spring 1 tutorial (snowbank)", () => {
     expect(tutorialFor("spring2")).toBe(SPRING2_INTRO);
     expect(tutorialFor("spring3")).toBe(SPRING3_INTRO);
     for (const s of [...SPRING2_INTRO, ...SPRING3_INTRO]) expect(s.text.length).toBeLessThanOrEqual(190);
+  });
+});
+
+describe("spring 9 tutorial (driftwood)", () => {
+  it("walks the log into the channel, boards it, and the level stays winnable", () => {
+    const lv = loadLevel(LEVEL_DEFS.find((d) => d.id === "spring9")!);
+    const session = new Session(lv);
+    const t = new Tutorial(spring9Tutorial());
+    while (!t.done) {
+      const w = t.step.wait;
+      if (w.kind === "ack") expect(t.onNext()).toBe(true);
+      else if (w.kind === "action") {
+        expect(session.move(w.dir), `step "${t.step.title}"`).toBe(true);
+        expect(t.onAction(w.type, w.dir)).toBe(true);
+        expect(solve(lv, 2_000_000, session.state).solution).not.toBeNull();
+      }
+    }
+    const log = session.state.objects.find((o) => o.type === "log")!;
+    expect(session.state.player).toBe(log.tile); // standing on the floating log
+    for (const s of spring9Tutorial()) {
+      expect(s.title.length).toBeLessThanOrEqual(24);
+      expect(s.text.length).toBeLessThanOrEqual(190);
+    }
+  });
+  it("spring 11 and 12 have short intro cards", () => {
+    expect(tutorialFor("spring9")).toEqual(spring9Tutorial());
+    expect(tutorialFor("spring11")).toBe(SPRING11_INTRO);
+    expect(tutorialFor("spring12")).toBe(SPRING12_INTRO);
+    for (const s of [...SPRING11_INTRO, ...SPRING12_INTRO]) expect(s.text.length).toBeLessThanOrEqual(190);
   });
 });
 

@@ -473,11 +473,11 @@ export class BoardView {
     this.flashLife = 1;
   }
 
-  /** Screen position (client pixels) just above the keeper, the stove or the goal. */
+  /** Screen position (client pixels) just above the keeper, the load that has the first goal ("stove"), or that goal. */
   anchor(what: "keeper" | "stove" | "goal"): { x: number; y: number } {
     const v = new THREE.Vector3();
     if (what === "keeper") v.copy(this.keeper.position).add(new THREE.Vector3(0, this.carry > 0 ? 1.5 : 1.15, 0));
-    else if (what === "stove") v.copy([...this.units.values()][0]!.position).add(new THREE.Vector3(0, 1.0, 0));
+    else if (what === "stove") v.copy((this.units.get(this.level.goals[0]!.object) ?? [...this.units.values()][0]!).position).add(new THREE.Vector3(0, 1.0, 0));
     else v.copy(this.goalPos).add(new THREE.Vector3(0, 1.0, 0));
     return this.toClient(v);
   }

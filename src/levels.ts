@@ -36,6 +36,8 @@ import spring5Def from "../levels/spring5.json";
 import spring6Def from "../levels/spring6.json";
 import spring7Def from "../levels/spring7.json";
 import spring8Def from "../levels/spring8.json";
+import spring9Def from "../levels/spring9.json";
+import spring10Def from "../levels/spring10.json";
 import type { LevelDef } from "./rules/types.ts";
 
 /**
@@ -81,4 +83,6 @@ export const LEVEL_DEFS: LevelDef[] = [
   spring6Def as LevelDef,
   spring7Def as LevelDef,
   spring8Def as LevelDef,
+  spring9Def as LevelDef,
+  spring10Def as LevelDef,
 ];

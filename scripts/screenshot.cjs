@@ -537,6 +537,46 @@ async function springLevels(browser, steps) {
   }
 }
 
+/** Spring act 2: the driftwood tutorial (push the log in, step onto it), then every act 2 board, and a river level played to the end. */
+async function springAct2(browser, steps9, river) {
+  const label = "desktop (spring 9, driftwood)";
+  const vp = { width: 1100, height: 700 };
+  const { context, page } = await open(browser, { viewport: vp }, label, PAGE_URL.replace("level=1", "level=39"));
+  check((await tutTitle(page)) === "Driftwood" && (await page.isVisible("#tip")), `${label}: the driftwood card should open centred (${await tutTitle(page)})`);
+  check((await page.textContent(".tag.stove")) === "Crate", `${label}: the load tag should name the crate`);
+  await tutNext(page);
+  for (let i = 0; i < 8; i++) {
+    const [type, dir] = steps9[i];
+    await page.keyboard.press(keyFor(type, LETTER[dir]));
+    await page.waitForTimeout(80);
+  }
+  check((await tutTitle(page)) === "Your turn", `${label}: the tutorial should reach Your turn (${await tutTitle(page)})`);
+  check(await page.evaluate(() => window.__game.onLog()), `${label}: the keeper should be standing on the floating log`);
+  await page.waitForTimeout(400);
+  await page.screenshot({ path: path.join(OUT, "m3-spring9-onlog.png") });
+  await tutNext(page);
+  for (const [type, dir] of steps9.slice(8)) { await page.keyboard.press(keyFor(type, LETTER[dir])); await page.waitForTimeout(60); }
+  await page.waitForTimeout(1000);
+  check(await page.isVisible("#win"), `${label}: win panel should show`);
+  await context.close();
+
+  const rl = `desktop (${river.id}, river drift)`;
+  const o = await open(browser, { viewport: vp }, rl, PAGE_URL.replace("level=1", `level=${river.slot}`));
+  if (await o.page.isVisible("#tip")) await tutNext(o.page); // the river's intro card
+  for (const [type, dir] of river.steps) { await o.page.keyboard.press(keyFor(type, LETTER[dir])); await o.page.waitForTimeout(90); }
+  await o.page.waitForTimeout(1500);
+  check(await o.page.isVisible("#win"), `${rl}: the river level should be won by its solution, drift included`);
+  await o.context.close();
+
+  for (let n = 40; n <= 45; n++) {
+    const l = `desktop (level ${n}, spring act 2)`;
+    const p = await open(browser, { viewport: vp }, l, PAGE_URL.replace("level=1", `level=${n}`));
+    await checkBoard(p.page, l, vp);
+    await p.page.screenshot({ path: path.join(OUT, `m3-spring${n - 30}.png`) });
+    await p.context.close();
+  }
+}
+
 async function screens(browser) {
   const label = "screens";
   const context = await browser.newContext({ ...devices["iPhone 13 landscape"] });
@@ -630,6 +670,7 @@ async function main() {
     await slideLevel(browser, solution("levels/level26.json"), 23, "Deep pond", "m3-deep.png");
     await deepBoards(browser);
     await springLevels(browser, solution("levels/spring1.json"));
+    await springAct2(browser, solution("levels/spring9.json"), { id: "spring11", slot: 41, steps: solution("levels/spring11.json") });
     await screens(browser);
     await portrait(browser);
   } finally {
