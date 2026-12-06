@@ -461,7 +461,7 @@ async function slideLevel(browser, steps, n = 11, title = "Slick ice", shot = "m
 
 /** The boards new in the winter redesign, on desktop: each fits clear of the panels; a screenshot for review. */
 async function deepBoards(browser) {
-  for (const n of [5, 6, 12, 13, 14, 20, 21, 23, 24, 25, 26, 27, 28, 29, 30]) {
+  for (const n of [5, 6, 12, 13, 14, 20, 21, 22, 25, 26, 27, 28, 29, 30]) {
     const label = `desktop (level ${n})`;
     const vp = { width: 1100, height: 700 };
     const { context, page } = await open(browser, { viewport: vp }, label, PAGE_URL.replace("level=1", `level=${n}`));
@@ -561,7 +561,7 @@ async function main() {
     await level11Phone(browser);
     await hearthLevel(browser, solution("levels/level14.json"));
     await slideLevel(browser, solution("levels/level31.json"));
-    await slideLevel(browser, solution("levels/level26.json"), 22, "Deep pond", "m3-deep.png");
+    await slideLevel(browser, solution("levels/level26.json"), 23, "Deep pond", "m3-deep.png");
     await deepBoards(browser);
     await screens(browser);
     await portrait(browser);

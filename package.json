@@ -8,6 +8,7 @@
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview",
     "test": "vitest run",
+    "test:levels": "LEVEL_TARGETS=1 vitest run tests/levels.test.ts",
     "typecheck": "tsc --noEmit",
     "solve": "node --experimental-strip-types scripts/solve.ts",
     "analyze": "node --experimental-strip-types scripts/analyze.ts",

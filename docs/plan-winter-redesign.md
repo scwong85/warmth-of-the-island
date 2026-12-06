@@ -1,6 +1,10 @@
 # Winter redesign plan (30 levels)
 
-Status: proposal, not built. Based on the level review (solver numbers: par, number of shortest plans, legal and dead first moves).
+Status: built (December 2026). Based on the level review (solver numbers: par, number of shortest plans, legal and dead first moves). The table below is the plan as written; docs/levels.md has what shipped. Differences from the plan:
+- Acts are ordered by par after their intro, so slots 13/14 swapped (Slide to the Plate before Skating Crate) and the hearth act runs One Way Through, Fire on Ice, Two Fires, Plates and Fires.
+- The hearth act ends with a new combination board (The Frozen Bay, level46, slot 22) and the deep act has five levels.
+- Finale: Two Loads, One Pond (rebuilt as level42, par 36), The Old Harbour (level47, par 38), Grandmother's Hearth (level45, par 57). Two other par-57 finale boards were cut because they were the same board as level45, rotated or with one pond changed.
+- Known misses (listed in `npm run test:levels`): Return Trip has no dead first move; Plates and Fires, Two Loads One Pond and The Old Harbour have more than 10 shortest plans; The Frozen Bay has 2 legal first moves and no dead one; The Old Harbour has no dead first move; slots 28 and 29 have par below 39.
 
 ## Goals
 - Difficulty rises across the chapter, with the hardest level last (today the peak is level 10, par 39).

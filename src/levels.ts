@@ -19,14 +19,14 @@ import level19Def from "../levels/level19.json";
 import level25Def from "../levels/level25.json";
 import level37Def from "../levels/level37.json";
 import level38Def from "../levels/level38.json";
+import level46Def from "../levels/level46.json";
 import level26Def from "../levels/level26.json";
 import level28Def from "../levels/level28.json";
 import level39Def from "../levels/level39.json";
 import level41Def from "../levels/level41.json";
 import level40Def from "../levels/level40.json";
 import level42Def from "../levels/level42.json";
-import level43Def from "../levels/level43.json";
-import level44Def from "../levels/level44.json";
+import level47Def from "../levels/level47.json";
 import level45Def from "../levels/level45.json";
 import type { LevelDef } from "./rules/types.ts";
 
@@ -56,13 +56,13 @@ export const LEVEL_DEFS: LevelDef[] = [
   level25Def as LevelDef,
   level37Def as LevelDef,
   level38Def as LevelDef,
+  level46Def as LevelDef,
   level26Def as LevelDef,
   level28Def as LevelDef,
   level39Def as LevelDef,
   level41Def as LevelDef,
   level40Def as LevelDef,
   level42Def as LevelDef,
-  level43Def as LevelDef,
-  level44Def as LevelDef,
+  level47Def as LevelDef,
   level45Def as LevelDef,
 ];
