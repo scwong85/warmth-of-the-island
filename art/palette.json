@@ -27,5 +27,16 @@
   "pine_green":   { "color": "#2f6249" },
   "birch_bark":   { "color": "#e9e6df" },
   "birch_mark":   { "color": "#3a3a3d" },
-  "birch_leaf":   { "color": "#b9c95a" }
+  "birch_leaf":   { "color": "#b9c95a" },
+  "grass":        { "color": "#86a95c" },
+  "grass_dark":   { "color": "#5f8546" },
+  "mud":          { "color": "#6e4c33" },
+  "mud_wet":      { "color": "#4b3426" },
+  "mud_frost":    { "color": "#a99a8c" },
+  "slush":        { "color": "#c3d2dc" },
+  "rotten_ice":   { "color": "#a4b0b4" },
+  "rotten_crack": { "color": "#56636b" },
+  "sun_gold":     { "color": "#e6b04a" },
+  "leaf_green":   { "color": "#6fa94a" },
+  "bud_pink":     { "color": "#d98a8a" }
 }

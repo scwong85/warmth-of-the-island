@@ -1,6 +1,6 @@
 import * as THREE from "three";
 import type { GameState, Level } from "../rules/types.ts";
-import { gatesOpen, hearthLit, temperature } from "../rules/warmth.ts";
+import { gatesOpen, hearthLit, snowWall, temperature } from "../rules/warmth.ts";
 import type { AssetName } from "./asset-names.ts";
 import type { Assets } from "./assets.ts";
 
@@ -38,15 +38,45 @@ interface TileView {
   gate?: THREE.Object3D;
   /** Deep pond marker: a rim ring plus one pip per unit of stored warmth (or debt). */
   deepPips?: THREE.Mesh[];
-  hearthOff?: THREE.Object3D;
-  hearthOn?: THREE.Object3D;
+  /** Cold ground (hearth, sun stone, seed): one prop before it reaches 0, another after (lit, spring, shrub). */
+  coldOff?: THREE.Object3D;
+  coldOn?: THREE.Object3D;
+}
+
+/** The props shown on cold ground before and after it is given enough warmth. */
+const COLD_PROPS = {
+  hearth: ["hearth", "hearth_on"],
+  thaw: ["thaw_stone", "thaw_stone_on"],
+  seed: ["seed", "shrub"],
+} as const satisfies Record<string, readonly [AssetName, AssetName]>;
+
+/** Every look a tile can take, so they can all be built once and switched. */
+function looksFor(level: Level, tile: number): AssetName[] {
+  const land: AssetName = level.season === "spring" ? "tile_land_spring" : "tile_land";
+  switch (level.tileKinds[tile]) {
+    case "slide":
+      return ["tile_slide"];
+    case "water":
+      return WATER_LOOKS;
+    case "snowbank":
+      return ["tile_snowbank", "tile_slush", "tile_water"];
+    case "rotten":
+      return ["tile_rotten", "tile_water"];
+    case "mud":
+      return ["tile_mud_frozen", "tile_mud_soft"];
+    default:
+      return [land];
+  }
 }
 
 /** What a tile should look like in a given state. Land never changes. */
 function lookFor(level: Level, state: GameState, tile: number): AssetName {
-  if (level.tileKinds[tile] === "slide") return "tile_slide";
-  if (level.tileKinds[tile] !== "water") return "tile_land";
+  const kind = level.tileKinds[tile];
   const t = temperature(level, state, tile);
+  if (kind === "snowbank") return snowWall(level, state, tile) ? "tile_snowbank" : t === 0 ? "tile_slush" : "tile_water";
+  if (kind === "rotten") return t <= 0 ? "tile_rotten" : "tile_water";
+  if (kind === "mud") return t <= -1 ? "tile_mud_frozen" : "tile_mud_soft";
+  if (kind !== "water") return looksFor(level, tile)[0]!;
   if (t <= -1) return "tile_ice_thick";
   if (t === 0) return "tile_ice_thin";
   return "tile_water";
@@ -94,6 +124,7 @@ export class BoardView {
   private time = 0;
 
   constructor(private canvas: HTMLCanvasElement, private level: Level, private assets: Assets) {
+    assets.setSeason(level.season);
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true }); // transparent: the page behind it is the backdrop
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
 
@@ -108,7 +139,7 @@ export class BoardView {
       group.position.copy(hexToWorld(c.q, c.r));
       group.scale.set(TILE_SCALE, 1, TILE_SCALE);
       group.userData.tile = i;
-      const names: AssetName[] = level.tileKinds[i] === "slide" ? ["tile_slide"] : level.tileKinds[i] !== "water" ? ["tile_land"] : WATER_LOOKS;
+      const names = looksFor(level, i);
       const looks = new Map<AssetName, THREE.Object3D>();
       for (const n of names) {
         const m = assets.clone(n);
@@ -131,9 +162,9 @@ export class BoardView {
         view.plateOn = prop("plate_on");
       }
       if (kind === "gate") view.gate = prop("gate");
-      if (kind === "hearth") {
-        view.hearthOff = prop("hearth");
-        view.hearthOn = prop("hearth_on");
+      if (kind === "hearth" || kind === "thaw" || kind === "seed") {
+        view.coldOff = prop(COLD_PROPS[kind][0]);
+        view.coldOn = prop(COLD_PROPS[kind][1]);
       }
       if (level.depth[i] === 3) {
         const mat = new THREE.MeshBasicMaterial({ color: 0x2f6f9f, side: THREE.DoubleSide });
@@ -182,7 +213,7 @@ export class BoardView {
       );
       goal.rotation.x = -Math.PI / 2;
       goal.rotation.z = Math.PI / 6;
-      goal.position.set(gp.x, assets.top("tile_land") + 0.015, gp.z);
+      goal.position.set(gp.x, assets.top(lookFor(level, level.initial, g.tile)) + 0.015, gp.z);
       if (this.goalPos.lengthSq() === 0) this.goalPos.copy(goal.position);
       this.scene.add(goal);
     }
@@ -278,10 +309,10 @@ export class BoardView {
         tile.plateOn.visible = pressed;
         tile.plateOff!.visible = !pressed;
       }
-      if (tile.hearthOn) {
-        const lit = hearthLit(state, i);
-        tile.hearthOn.visible = lit;
-        tile.hearthOff!.visible = !lit;
+      if (tile.coldOn) {
+        const lit = hearthLit(state, i); // reached 0: lit, spring, or sprouted
+        tile.coldOn.visible = lit;
+        tile.coldOff!.visible = !lit;
       }
       const look = lookFor(L, state, i);
       if (look !== tile.shown || snap) {

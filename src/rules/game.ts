@@ -1,6 +1,6 @@
 import { DIRS, hexKey, neighbor, type Dir } from "./hex.ts";
-import type { Action, GameState, Level, LevelDef, ObjectType } from "./types.ts";
-import { gatesOpen, hearthLit, supports, temperature, totalWarmth } from "./warmth.ts";
+import type { Action, GameState, Level, LevelDef, ObjectType, TileKind } from "./types.ts";
+import { coldGround, gatesOpen, hearthLit, snowWall, softMud, sprouted, supports, temperature, thawed, totalWarmth, waterLike } from "./warmth.ts";
 
 /** Build a Level from level JSON. Throws if the file breaks the warmth invariant. */
 export function loadLevel(def: LevelDef): Level {
@@ -20,16 +20,20 @@ export function loadLevel(def: LevelDef): Level {
   if (!Number.isInteger(capacity) || capacity < 1 || capacity > 3) throw new Error(`${def.id}: capacity must be 1, 2 or 3`);
   if (!Number.isInteger(def.carried) || def.carried < 0 || def.carried > capacity) throw new Error(`${def.id}: carried warmth must be 0..${capacity}`);
   const offsets = def.tiles.map((t) => t.offset ?? 0);
+  const range = def.tiles.map((t) => OFFSET_RANGE[t.kind] ?? ([0, 0] as const));
   def.tiles.forEach((t, i) => {
     const o = offsets[i]!;
-    if (t.kind === "hearth") {
-      if (o < -2 || o > -1) throw new Error(`${def.id}: a hearth starts cold, at offset -1 or -2`);
+    if (coldGround(t.kind)) {
+      if (o < -2 || o > -1) throw new Error(`${def.id}: a ${t.kind} starts cold, at offset -1 or -2`);
       return;
     }
-    const lim = t.kind === "deep" ? 3 : 1;
-    if (o < -lim || o > lim) throw new Error(`${def.id}: offset ${o} out of range`);
-    if (t.kind !== "water" && t.kind !== "deep" && o !== 0) throw new Error(`${def.id}: ${t.kind} tile with an offset`);
+    const [lo, hi] = range[i]!;
+    if (lo === 0 && hi === 0) {
+      if (o !== 0) throw new Error(`${def.id}: ${t.kind} tile with an offset`);
+    } else if (o < lo || o > hi) throw new Error(`${def.id}: ${t.kind} offset ${o} out of range ${lo}..${hi}`);
   });
+  if (def.tiles.filter((t) => t.kind === "thaw").length > 1) throw new Error(`${def.id}: at most one thaw stone`);
+  if (def.thawed && def.tiles.some((t) => t.kind === "thaw")) throw new Error(`${def.id}: a level that starts thawed has no thaw stone`);
 
   const initial: GameState = {
     player: at(def.player, "player"),
@@ -51,6 +55,9 @@ export function loadLevel(def: LevelDef): Level {
 
   const depth = def.tiles.map((t) => (t.kind === "deep" ? 3 : 1));
   const kinds = def.tiles.map((t) => (t.kind === "deep" ? "water" : t.kind));
+  const lo = range.map(([l]) => l);
+  const hi = range.map(([, h]) => h);
+  const thaws = kinds.flatMap((k, i) => (k === "thaw" ? [i] : []));
   const plates = kinds.flatMap((k, i) => (k === "plate" ? [i] : []));
   const gates = kinds.flatMap((k, i) => (k === "gate" ? [i] : []));
   const hearths = kinds.flatMap((k, i) => (k === "hearth" ? [i] : []));
@@ -61,7 +68,7 @@ export function loadLevel(def: LevelDef): Level {
   }
   for (const g of goals) {
     const k = kinds[at(g, "goal")];
-    if (k === "rock" || k === "gate" || k === "water" || k === "hearth" || k === "slide") throw new Error(`${def.id}: goal of ${g.object} must be on land or a plate`);
+    if (k !== "land" && k !== "plate" && k !== "mud") throw new Error(`${def.id}: goal of ${g.object} must be on land, a plate or mud`);
   }
   const scenery = def.scenery ?? [];
   for (const sc of scenery) {
@@ -84,8 +91,29 @@ export function loadLevel(def: LevelDef): Level {
     gates,
     hearths,
     depth,
+    lo,
+    hi,
+    thaws,
+    thawedAtStart: def.thawed ?? false,
     initial,
   };
+}
+
+/** Offsets a tile may hold, as [lowest, highest]; cold ground starts at -1 or -2 and only goes up. Kinds not listed stay at 0. */
+const OFFSET_RANGE: Partial<Record<TileKind, readonly [number, number]>> = {
+  water: [-1, 1],
+  deep: [-3, 3],
+  snowbank: [-1, 1],
+  rotten: [0, 1],
+  mud: [-1, 0],
+  hearth: [-2, 0],
+  thaw: [-2, 0],
+  seed: [-2, 0],
+};
+
+/** Tiles you can take warmth from (cold ground keeps what it is given). */
+function takeable(kind: TileKind | undefined): boolean {
+  return waterLike(kind);
 }
 
 /** True when everyone and everything stands on something that carries it. */
@@ -121,6 +149,7 @@ export function step(level: Level, s: GameState, a: Action): GameState | null {
       if (pushed >= 0) {
         const dest = level.neighbors[target]![a.dir]!;
         if (dest < 0 || s.objects.some((o) => o.tile === dest)) return null;
+        if (softMud(level, s, target)) return null; // stuck in soft mud until it is frozen
         const end = slideEnd(level, s, s.objects[pushed]!.type, dest, a.dir);
         objects = s.objects.map((o, i) => (i === pushed ? { ...o, tile: end } : o));
       }
@@ -128,19 +157,16 @@ export function step(level: Level, s: GameState, a: Action): GameState | null {
       break;
     }
     case "take": {
-      if (s.carried >= level.capacity || level.tileKinds[target] !== "water") return null;
-      if (s.offsets[target]! <= -level.depth[target]!) return null;
+      if (s.carried >= level.capacity || !takeable(level.tileKinds[target])) return null;
+      if (s.offsets[target]! <= level.lo[target]!) return null;
       next = { ...s, carried: s.carried + 1, offsets: withOffset(s.offsets, target, -1) };
       break;
     }
     case "give": {
-      if (s.carried <= 0) return null;
-      if (level.tileKinds[target] === "hearth") {
-        if (hearthLit(s, target)) return null;
-      } else {
-        if (level.tileKinds[target] !== "water") return null;
-        if (s.offsets[target]! >= level.depth[target]!) return null;
-      }
+      const kind = level.tileKinds[target];
+      if (s.carried <= 0 || !(takeable(kind) || coldGround(kind))) return null;
+      if (s.offsets[target]! >= level.hi[target]!) return null;
+      if (kind === "seed" && s.objects.some((o) => o.tile === target)) return null; // nothing may stand on a sprout
       next = { ...s, carried: s.carried - 1, offsets: withOffset(s.offsets, target, +1) };
       break;
     }
@@ -193,6 +219,19 @@ export type Refusal =
   | "push_rock" // an obstacle is behind the object
   | "push_gate" // a closed gate is behind the object
   | "gate_closes" // this would shut the gate with something standing in it
+  | "thaw_take" // a thaw stone keeps the warmth you give it
+  | "thaw_lit" // spring has already come
+  | "thaw_sinks" // the thaw would sink the keeper or a load
+  | "snow_wall" // a snow wall blocks the way
+  | "push_snow" // a snow wall is behind the object
+  | "rotten_thick" // rotten ice cannot freeze thick
+  | "seed_take" // a seed keeps the warmth you give it
+  | "seed_blocked" // something stands on the seed
+  | "seed_grown" // the seed has already sprouted
+  | "shrub" // a shrub blocks that tile
+  | "push_shrub" // a shrub is behind the object
+  | "mud_stuck" // the object is stuck in soft mud
+  | "mud_soft" // the mud is already soft
   | "unstable"; // refused for a reason not listed above
 
 /** null if the action is allowed, otherwise the reason it is not. Agrees with `step` exactly. */
@@ -207,7 +246,10 @@ export function explainRefusal(level: Level, s: GameState, a: Action): Refusal |
         const dest = level.neighbors[target]![a.dir]!;
         if (dest < 0) return "push_edge";
         if (s.objects.some((o) => o.tile === dest)) return "push_blocked";
+        if (softMud(level, s, target)) return "mud_stuck";
         if (level.tileKinds[dest] === "rock") return "push_rock";
+        if (snowWall(level, s, dest)) return "push_snow";
+        if (sprouted(level, s, dest)) return "push_shrub";
         if (level.tileKinds[dest] === "gate" && !gatesOpen(level, s)) return "push_gate";
         if (!supports(level, s, dest, pushed.type)) {
           return temperature(level, s, dest) === 0 ? "push_thin" : "push_water";
@@ -216,19 +258,33 @@ export function explainRefusal(level: Level, s: GameState, a: Action): Refusal |
       }
       if (level.tileKinds[target] === "rock") return "rock";
       if (level.tileKinds[target] === "gate" && !gatesOpen(level, s)) return "gate_closed";
+      if (snowWall(level, s, target)) return "snow_wall";
+      if (sprouted(level, s, target)) return "shrub";
       return supports(level, s, target, "player") ? "unstable" : "sink_player";
     }
-    case "take":
+    case "take": {
+      const kind = level.tileKinds[target];
       if (s.carried >= level.capacity) return "stone_full";
-      if (level.tileKinds[target] === "hearth") return "hearth_take";
-      if (level.tileKinds[target] !== "water") return "not_water";
-      return s.offsets[target]! <= -level.depth[target]! ? "take_min" : "unstable";
-    case "give":
+      if (kind === "hearth") return "hearth_take";
+      if (kind === "thaw") return "thaw_take";
+      if (kind === "seed") return "seed_take";
+      if (!takeable(kind)) return "not_water";
+      if (s.offsets[target]! <= level.lo[target]!) return kind === "rotten" ? "rotten_thick" : "take_min";
+      return "unstable";
+    }
+    case "give": {
+      const kind = level.tileKinds[target];
       if (s.carried <= 0) return "stone_empty";
-      if (level.tileKinds[target] === "hearth") return hearthLit(s, target) ? "hearth_lit" : "unstable";
-      if (level.tileKinds[target] !== "water") return "not_water";
-      if (s.offsets[target]! >= level.depth[target]!) return "give_max";
+      if (kind === "hearth") return hearthLit(s, target) ? "hearth_lit" : "unstable";
+      if (kind === "thaw") return thawed(level, s) ? "thaw_lit" : "thaw_sinks";
+      if (kind === "seed") {
+        if (sprouted(level, s, target)) return "seed_grown";
+        return s.objects.some((o) => o.tile === target) ? "seed_blocked" : "unstable";
+      }
+      if (!takeable(kind)) return "not_water";
+      if (s.offsets[target]! >= level.hi[target]!) return kind === "mud" ? "mud_soft" : "give_max";
       return s.objects.some((o) => o.tile === target) ? "melt_object" : "unstable";
+    }
   }
 }
 

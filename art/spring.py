@@ -1,0 +1,171 @@
+"""Spring tiles and props. Run: /opt/bpy/bin/python art/spring.py
+
+Same build style as winter (art/tiles.py, art/objects.py): low-poly, flat colours from art/palette.json,
+pointy-top hexagons of radius 1 m with a `top` property, props with their pivot at the base centre.
+
+Tiles:  tile_land_spring (grass with the last snow), tile_snowbank (snow wall), tile_slush, tile_rotten,
+        tile_mud_frozen, tile_mud_soft. Open meltwater reuses tile_water.
+Props:  thaw_stone / thaw_stone_on (the sun stone, cold and lit), seed / shrub (before and after it sprouts).
+"""
+import math
+
+from common import Builder, export, reset_scene, ring
+
+
+def jittered(b, r, a):
+    return [(x + b.rng.uniform(-a, a), y + b.rng.uniform(-a, a)) for x, y in ring(r)]
+
+
+def jittered_n(b, r, n, a):
+    """A rounder, uneven ring of n points (for soft shapes like the snow dome)."""
+    return [(x + b.rng.uniform(-a, a), y + b.rng.uniform(-a, a)) for x, y in ring(r, n=n, start_deg=0.0)]
+
+
+def land_spring():
+    """Spring ground: the same rock body as winter land, a grass top and the last patches of snow."""
+    reset_scene()
+    b = Builder("tile_land_spring", seed=61)
+    top = 0.36
+    b.loft(ring(1.0), 0.0, jittered(b, 0.97, 0.025), 0.28, "rock", mat_bottom="rock_dark")
+    b.loft(jittered(b, 0.95, 0.025), 0.28, ring(0.92), top, "grass_dark", mat_top="grass")
+    for x, y, s in ((0.6, -0.25, 0.13), (-0.58, 0.38, 0.1)):  # melting snow, flat and soft
+        b.ico(s, (x, y, top), "snow", sub=1, scale=(1.5, 1.2, 0.35))
+    for x, y in ((-0.35, -0.55), (0.45, 0.5), (-0.7, -0.1), (0.15, 0.72)):  # tufts of new grass
+        b.cone(0.06, 0.0, 0.11, (x, y, top + 0.05), "grass_dark", segs=4, rot=(0, 0, b.rng.uniform(0, 1)))
+    b.ico(0.06, (0.5, 0.42, top + 0.01), "rock", sub=1, scale=(1, 1, 0.7), jitter=0.01)
+    return export(b.finish({"top": top}), "tile_land_spring")
+
+
+def snowbank():
+    """Snow wall: a tall, soft, matt mound on a slush base. Clearly not ground: no flat top, no ice shine."""
+    reset_scene()
+    b = Builder("tile_snowbank", seed=62)
+    top = 0.15  # the slush it sits on; nobody stands on a wall
+    b.loft(ring(1.0), 0.0, ring(0.97), top, "ice_edge", mat_top="slush")
+    # a soft dome of stacked, slightly uneven rings, then two side drifts
+    layers = [(0.84, top), (0.8, 0.38), (0.66, 0.62), (0.42, 0.8)]
+    rings = [jittered_n(b, r, 12, 0.03) for r, _ in layers]
+    for (r0, z0), (r1, z1), p0, p1 in zip(layers, layers[1:], rings, rings[1:]):
+        b.loft(p0, z0, p1, z1, "snow")
+    b.fan(rings[-1], layers[-1][1], 0.9, "snow")
+    b.ico(0.3, (0.45, -0.3, 0.26), "snow", sub=1, scale=(1.0, 1.0, 0.75), jitter=0.02)
+    b.ico(0.26, (-0.48, 0.3, 0.24), "snow", sub=1, scale=(1.0, 1.0, 0.75), jitter=0.02)
+    return export(b.finish({"top": top}), "tile_snowbank")
+
+
+def slush():
+    """Slush: a snowbank melted to thin-ice strength. Low, lumpy, grey-white, with a little meltwater."""
+    reset_scene()
+    b = Builder("tile_slush", seed=63)
+    top = 0.15
+    b.loft(ring(1.0), 0.0, ring(0.98), top, "ice_edge", mat_top="slush")
+    for x, y, s in ((0.45, -0.35, 0.16), (-0.5, 0.3, 0.14), (0.1, 0.55, 0.12), (-0.25, -0.5, 0.11)):
+        b.ico(s, (x, y, top - 0.02), "snow", sub=1, scale=(1.4, 1.2, 0.35), jitter=0.01)
+    b.strip([(-0.45, 0.0), (-0.1, -0.12), (0.3, 0.05)], 0.12, top + 0.003, "water_light")
+    return export(b.finish({"top": top}), "tile_slush")
+
+
+def rotten():
+    """Rotten ice: grey, honeycombed and cracked, a little lower than thin ice. Never thick."""
+    reset_scene()
+    b = Builder("tile_rotten", seed=64)
+    top = 0.13
+    b.loft(ring(1.0), 0.0, ring(0.98), top, "rotten_crack", mat_top="rotten_ice")
+    for pts in ([(-0.6, -0.3), (-0.25, -0.05), (0.1, -0.25), (0.55, 0.05)],
+                [(-0.2, 0.6), (-0.05, 0.3), (-0.3, 0.05)],
+                [(0.15, -0.6), (0.25, -0.3), (0.5, -0.4)],
+                [(0.2, 0.55), (0.35, 0.25), (0.62, 0.3)]):
+        b.strip(pts, 0.035, top + 0.003, "rotten_crack")
+    for x, y, s in ((0.05, 0.05, 0.09), (-0.45, 0.4, 0.06), (0.45, -0.1, 0.05)):  # holes through to dark water
+        b.cone(s, s, 0.01, (x, y, top + 0.002), "water", segs=6)
+    return export(b.finish({"top": top}), "tile_rotten")
+
+
+def mud_frozen():
+    """Frozen mud: hard, dark ground with frost in the ruts. Things stand on it like land."""
+    reset_scene()
+    b = Builder("tile_mud_frozen", seed=65)
+    top = 0.34
+    b.loft(ring(1.0), 0.0, jittered(b, 0.97, 0.02), 0.27, "rock_dark", mat_bottom="rock_dark")
+    b.loft(jittered(b, 0.96, 0.02), 0.27, ring(0.93), top, "mud", mat_top="mud")
+    for pts in ([(-0.6, -0.25), (0.6, 0.15)], [(-0.55, 0.15), (0.5, 0.5)], [(-0.4, -0.6), (0.45, -0.3)]):
+        b.strip(pts, 0.07, top + 0.003, "mud_frost")
+    b.ico(0.08, (0.55, -0.45, top), "snow", sub=1, scale=(1.4, 1.2, 0.35))
+    return export(b.finish({"top": top}), "tile_mud_frozen")
+
+
+def mud_soft():
+    """Soft mud: lower, wet and dark, with puddles. A load sinks in a little and is stuck."""
+    reset_scene()
+    b = Builder("tile_mud_soft", seed=66)
+    top = 0.28
+    b.loft(ring(1.0), 0.0, jittered(b, 0.97, 0.02), 0.22, "rock_dark", mat_bottom="rock_dark")
+    b.loft(jittered(b, 0.96, 0.02), 0.22, ring(0.94), top, "mud", mat_top="mud_wet")
+    for x, y, s in ((0.42, -0.35, 0.17), (-0.45, 0.3, 0.14), (0.25, 0.55, 0.1)):
+        b.cone(s * 1.2, s * 1.2, 0.01, (x, y, top + 0.003), "water_light", segs=7)
+    for x, y in ((-0.2, -0.5), (0.6, 0.15), (-0.62, -0.1)):  # squelchy ridges
+        b.ico(0.07, (x, y, top - 0.01), "mud", sub=1, scale=(1.5, 1.0, 0.5), jitter=0.01)
+    return export(b.finish({"top": top}), "tile_mud_soft")
+
+
+def thaw_stone(on):
+    """The sun stone: an upright carved disc on a plinth, facing the camera. Cold it is frosted;
+    lit, the sun glows gold and the first leaves come up at its foot."""
+    reset_scene()
+    name = "thaw_stone_on" if on else "thaw_stone"
+    b = Builder(name, seed=70 + on)
+    b.cone(0.5, 0.44, 0.1, (0, 0, 0.05), "rock_dark", segs=8)
+    b.box((0.5, 0.22, 0.1), (0, 0, 0.15), "rock")
+    # the disc: a short cylinder turned to face -Y (towards the camera)
+    b.cone(0.36, 0.36, 0.14, (0, 0.02, 0.56), "rock", segs=12, rot=(math.pi / 2, 0, 0))
+    sun = "sun_gold" if on else "rock_dark"
+    b.cone(0.14, 0.14, 0.03, (0, -0.065, 0.56), sun, segs=10, rot=(math.pi / 2, 0, 0))
+    for k in range(8):  # rays carved round the sun
+        a = k * math.pi / 4
+        b.box((0.05, 0.02, 0.12), (0.24 * math.cos(a), -0.06, 0.56 + 0.24 * math.sin(a)),
+              "warm_glow" if on else "rock_dark", rot=(0, -a + math.pi / 2, 0))
+    if on:
+        for x in (-0.28, 0.3, 0.05):
+            b.cone(0.07, 0.0, 0.16, (x, -0.22, 0.25), "leaf_green", segs=4, rot=(0.3, 0, b.rng.uniform(0, 1)))
+    else:
+        b.ico(0.16, (0.0, 0.03, 0.9), "snow", sub=1, scale=(1.6, 0.9, 0.45))
+        b.ico(0.1, (0.22, -0.2, 0.2), "snow", sub=1, scale=(1.4, 1.2, 0.4))
+    return export(b.finish(), name)
+
+
+def seed():
+    """A seed waiting under the snow: a small mound of earth with a frosted cap and a brown seed."""
+    reset_scene()
+    b = Builder("seed", seed=72)
+    b.ico(0.34, (0, 0, 0.12), "mud", sub=1, scale=(1.2, 1.1, 0.35))
+    b.ico(0.2, (0.02, 0.0, 0.2), "snow", sub=1, scale=(1.3, 1.2, 0.35))
+    b.ico(0.07, (0.0, -0.13, 0.25), "wood", sub=1, scale=(1.0, 0.8, 1.2))
+    b.cone(0.03, 0.0, 0.1, (0.0, -0.13, 0.34), "leaf_green", segs=4)
+    return export(b.finish(), "seed")
+
+
+def shrub():
+    """The seed after it sprouts: a leafy birch bush with pink buds. Tall and round so it reads as a wall."""
+    reset_scene()
+    b = Builder("shrub", seed=73)
+    b.ico(0.3, (0, 0, 0.1), "mud", sub=1, scale=(1.2, 1.1, 0.3))
+    b.cone(0.05, 0.03, 0.4, (0, 0, 0.3), "birch_bark", segs=6)
+    for x, y, z, s in ((0.0, 0.0, 0.72, 0.3), (0.22, -0.08, 0.55, 0.24), (-0.22, 0.06, 0.56, 0.24),
+                       (0.04, 0.2, 0.52, 0.2), (-0.05, -0.2, 0.5, 0.2)):
+        b.ico(s, (x, y, z), "leaf_green", sub=1, scale=(1, 1, 0.85), jitter=0.025)
+    for x, y, z in ((0.15, -0.28, 0.7), (-0.25, -0.2, 0.62), (0.05, -0.18, 0.96)):
+        b.ico(0.045, (x, y, z), "bud_pink", sub=1)
+    return export(b.finish(), "shrub")
+
+
+if __name__ == "__main__":
+    land_spring()
+    snowbank()
+    slush()
+    rotten()
+    mud_frozen()
+    mud_soft()
+    thaw_stone(False)
+    thaw_stone(True)
+    seed()
+    shrub()

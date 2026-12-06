@@ -1,7 +1,7 @@
 import { DIRS, type Dir } from "../rules/hex.ts";
 import { explainRefusal, step, type Refusal } from "../rules/game.ts";
 import type { GameState, Level } from "../rules/types.ts";
-import { temperature } from "../rules/warmth.ts";
+import { coldGround, temperature, waterLike } from "../rules/warmth.ts";
 import type { Input, Mode } from "./pointer.ts";
 
 export type PreviewKind = "walk" | "push" | "take" | "give" | "blocked";
@@ -18,20 +18,27 @@ export interface TilePreview {
 
 export function lookName(level: Level, state: GameState, tile: number): string {
   const t = temperature(level, state, tile);
+  const kind = level.tileKinds[tile];
+  if (kind === "snowbank") return t <= -1 ? "snow wall" : t === 0 ? "slush" : "meltwater";
+  if (kind === "mud") return t <= -1 ? "frozen mud" : "soft mud";
   return t <= -1 ? "thick ice" : t === 0 ? "thin ice" : "open water";
 }
+
+/** What giving warmth to cold ground does once it reaches 0. */
+const COLD_EFFECT = { hearth: "lit", thaw: "spring", seed: "sprouts" } as const;
 
 /** What one explicit action toward one neighbour would do, or null when there is no tile to act on. */
 export function previewOne(level: Level, state: GameState, dir: Dir, type: "move" | "take" | "give"): TilePreview | null {
   const tile = level.neighbors[state.player]![dir]!;
   if (tile < 0 || level.tileKinds[tile] === "rock") return null; // a boulder is obvious; a marker would only add noise
   const kind = level.tileKinds[tile];
-  if (type === "give" && kind === "hearth") {
+  if (type === "give" && (kind === "hearth" || kind === "thaw" || kind === "seed")) {
     const next = step(level, state, { type, dir });
-    return next ? { dir, tile, kind: "give", effect: "lit" } : { dir, tile, kind: "blocked", reason: explainRefusal(level, state, { type, dir })! };
+    if (!next) return { dir, tile, kind: "blocked", reason: explainRefusal(level, state, { type, dir })! };
+    return { dir, tile, kind: "give", effect: next.offsets[tile]! >= 0 ? COLD_EFFECT[kind] : "warmer" };
   }
-  if (type === "take" && kind === "hearth") return null; // nothing to take from a hearth
-  if (type !== "move" && kind !== "water") return null; // land has no warmth to move
+  if (type === "take" && coldGround(kind)) return null; // nothing to take from a hearth, sun stone or seed
+  if (type !== "move" && !waterLike(kind)) return null; // land has no warmth to move
   const next = step(level, state, { type, dir });
   if (!next) return { dir, tile, kind: "blocked", reason: explainRefusal(level, state, { type, dir })! };
   if (type === "move") return { dir, tile, kind: state.objects.some((o) => o.tile === tile) ? "push" : "walk" };

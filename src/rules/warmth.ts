@@ -1,16 +1,33 @@
-import type { GameState, Level, ObjectType, Season } from "./types.ts";
+import type { GameState, Level, ObjectType, Season, TileKind } from "./types.ts";
 
-/** Season base temperature. Winter is 0; other seasons come later. */
+/** Season base temperature. Winter and spring both start at 0; spring turns warmer once a thaw stone is lit. */
 export function seasonBase(season: Season): number {
   switch (season) {
     case "winter":
+    case "spring":
       return 0;
   }
 }
 
-/** Land has no temperature of its own and always supports. */
+/** Tiles whose temperature is base plus offset, so the thaw warms them. Hearths, thaw stones and seeds read only their offset. */
+export function waterLike(kind: TileKind | undefined): boolean {
+  return kind === "water" || kind === "snowbank" || kind === "rotten" || kind === "mud";
+}
+
+/** Ground that starts cold and is given warmth until it reaches 0: hearth, thaw stone, seed. It never gives warmth back. */
+export function coldGround(kind: TileKind | undefined): boolean {
+  return kind === "hearth" || kind === "thaw" || kind === "seed";
+}
+
+/** Spring has come: the level started thawed, or a thaw stone has been given enough warmth to reach 0. */
+export function thawed(level: Level, state: GameState): boolean {
+  return level.thawedAtStart || level.thaws.some((t) => (state.offsets[t] ?? 0) >= 0);
+}
+
+/** Land has no temperature of its own and always supports. Water-like tiles are one warmer after the thaw. */
 export function temperature(level: Level, state: GameState, tile: number): number {
-  return seasonBase(level.season) + (state.offsets[tile] ?? 0);
+  const base = seasonBase(level.season) + (waterLike(level.tileKinds[tile]) && thawed(level, state) ? 1 : 0);
+  return base + (state.offsets[tile] ?? 0);
 }
 
 /** The conserved quantity: all offsets plus the carried unit. Must always be 0. */
@@ -25,6 +42,21 @@ export function hearthLit(state: GameState, tile: number): boolean {
   return (state.offsets[tile] ?? 0) >= 0;
 }
 
+/** A seed has sprouted into a shrub (offset 0): it blocks like a boulder. */
+export function sprouted(level: Level, state: GameState, tile: number): boolean {
+  return level.tileKinds[tile] === "seed" && (state.offsets[tile] ?? 0) >= 0;
+}
+
+/** A snowbank at temperature -1 or colder is a wall of snow: nothing enters it. */
+export function snowWall(level: Level, state: GameState, tile: number): boolean {
+  return level.tileKinds[tile] === "snowbank" && temperature(level, state, tile) <= -1;
+}
+
+/** Soft mud (temperature 0 or warmer): a load standing in it cannot be pushed. */
+export function softMud(level: Level, state: GameState, tile: number): boolean {
+  return level.tileKinds[tile] === "mud" && temperature(level, state, tile) >= 0;
+}
+
 /** Gates are open while there is at least one plate or hearth, every plate has an object on it and every hearth is lit. */
 export function gatesOpen(level: Level, state: GameState): boolean {
   if (level.plates.length + level.hearths.length === 0) return false;
@@ -36,6 +68,8 @@ export function gatesOpen(level: Level, state: GameState): boolean {
  *   temperature <= -1  thick ice  -> player and every object
  *   temperature == 0   thin ice   -> player and light objects (crates), not the heavy stove
  *   temperature >= 1   open water -> nothing yet (boats come in milestone 5)
+ * A snowbank is a wall when thick, slush when thin, meltwater when open. Mud carries everyone, frozen or soft.
+ * A seed is ground until it sprouts, then a shrub that blocks.
  */
 export function supports(level: Level, state: GameState, tile: number, who: Walker): boolean {
   switch (level.tileKinds[tile]) {
@@ -43,12 +77,19 @@ export function supports(level: Level, state: GameState, tile: number, who: Walk
     case "plate":
     case "hearth":
     case "slide":
+    case "thaw":
+    case "mud":
       return true;
     case "rock":
       return false;
+    case "seed":
+      return !sprouted(level, state, tile);
     case "gate":
       return gatesOpen(level, state);
-    case "water":
+    case "snowbank":
+      if (snowWall(level, state, tile)) return false;
+      break;
+    default:
       break;
   }
   const t = temperature(level, state, tile);

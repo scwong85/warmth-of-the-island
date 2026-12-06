@@ -1,7 +1,7 @@
 import type { Dir } from "./hex.ts";
 
-/** Version 1 has winter only. Summer is added in milestone 5. */
-export type Season = "winter";
+/** Winter, then spring (docs/plan-spring.md). Summer comes later. */
+export type Season = "winter" | "spring";
 
 /**
  * land   always carries everything.
@@ -12,8 +12,21 @@ export type Season = "winter";
  * slide  polished ice: solid ground, but an object pushed onto it keeps sliding in that direction until something stops it.
  * deep   a deep pond: water that holds up to three warmth each way (offset -3..3); it is stored as a water tile with depth 3.
  * hearth like land, but cold at the start (offset -1 or -2): give it warmth to light it. It cannot give warmth back.
+ *
+ * Spring tiles (docs/plan-spring.md):
+ * thaw     a sun stone: ground, cold at the start (-1 or -2). Give it warmth until 0 and spring comes: every
+ *          water-like tile (water, deep, snowbank, rotten, mud) is one warmer for the rest of the level.
+ * snowbank water-like, offset -1..1. At temperature -1 or colder it is a snow wall that blocks like a boulder;
+ *          at 0 it is slush (thin ice rules); at 1 or more it is meltwater (open water).
+ * rotten   rotten ice: water whose offset runs 0..1, so it is never thick. Carries the keeper and crates, not the stove.
+ * seed     ground, cold at the start (-1 or -2). Give it warmth until 0 and it sprouts into a shrub that blocks
+ *          like a boulder for the rest of the level. Not while anything stands on it.
+ * mud      offset -1..0. Carries everyone in both states. Frozen (temperature -1 or colder) it is hard ground;
+ *          soft, a load in it is stuck until the mud is frozen again.
  */
-export type TileKind = "land" | "water" | "rock" | "plate" | "gate" | "hearth" | "slide" | "deep";
+export type TileKind =
+  | "land" | "water" | "rock" | "plate" | "gate" | "hearth" | "slide" | "deep"
+  | "thaw" | "snowbank" | "rotten" | "seed" | "mud";
 /** A stove is heavy (needs thick ice). A crate is light (thin ice carries it too). */
 export type ObjectType = "stove" | "crate";
 
@@ -31,6 +44,8 @@ export interface LevelDef {
   /** How much warmth the stone holds, 1 to 3. Defaults to 1. */
   capacity?: number;
   objects: { id: string; type: ObjectType; q: number; r: number }[];
+  /** Spring levels only: start after the thaw (every water-like tile one warmer). */
+  thawed?: boolean;
   /** One goal: this object must end on this tile. Use `goals` when several objects must arrive. */
   goal?: { object: string; q: number; r: number };
   goals?: { object: string; q: number; r: number }[];
@@ -58,6 +73,13 @@ export interface Level {
   hearths: number[];
   /** How far each tile's offset may go either way: 3 on a deep pond, otherwise 1. */
   depth: number[];
+  /** Lowest and highest offset each tile may reach by taking and giving (equal where warmth cannot move). */
+  lo: number[];
+  hi: number[];
+  /** Thaw stones; spring comes once any of them reaches offset 0. */
+  thaws: number[];
+  /** The level starts after the thaw. */
+  thawedAtStart: boolean;
   initial: GameState;
 }
 
@@ -72,7 +94,7 @@ export interface GameState {
   player: number;
   /** Warmth held in the warmstone, 0..level.capacity. */
   carried: number;
-  /** Per-tile temperature offset in -1..1. Only water tiles and hearths (cold, -2..-1) may leave 0. */
+  /** Per-tile temperature offset, within level.lo..level.hi. Land-like tiles stay 0. */
   offsets: number[];
   objects: GameObject[];
 }

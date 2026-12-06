@@ -1,20 +1,36 @@
 import * as THREE from "three";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { ASSET_NAMES, type AssetName } from "./asset-names.ts";
+import type { Season } from "../rules/types.ts";
 
 /**
  * Season colour swaps, by material name (design doc: seasons swap material colours).
- * Winter only for now.
+ * A material not listed for a season keeps its palette colour.
  */
-const WINTER_COLORS: Record<string, number> = {
-  birch_leaf: 0xcfdde6, // frost-laden branches
+const SEASON_COLORS: Record<Season, Record<string, number>> = {
+  winter: { birch_leaf: 0xcfdde6 }, // frost-laden branches
+  spring: {}, // fresh leaves: the palette colours
 };
 
 export class Assets {
+  private season: Season | null = null;
+
   constructor(
     private scenes: Record<AssetName, THREE.Object3D>,
     private tops: Record<AssetName, number>,
-  ) {}
+    /** Each shared material with its palette colour, for season swaps. */
+    private materials: Map<THREE.MeshStandardMaterial, number> = new Map(),
+  ) {
+    this.setSeason("winter");
+  }
+
+  /** Recolour the shared materials for a season. Clones share materials, so this changes every model at once. */
+  setSeason(season: Season): void {
+    if (season === this.season) return;
+    this.season = season;
+    const swap = SEASON_COLORS[season];
+    for (const [mat, base] of this.materials) mat.color.setHex(swap[mat.name] ?? base);
+  }
 
   /** A new instance. Geometry and materials are shared between instances. */
   clone(name: AssetName): THREE.Object3D {
@@ -36,6 +52,7 @@ export async function loadAssets(
   const loader = new GLTFLoader();
   const scenes = {} as Record<AssetName, THREE.Object3D>;
   const tops = {} as Record<AssetName, number>;
+  const materials = new Map<THREE.MeshStandardMaterial, number>();
   await Promise.all(
     ASSET_NAMES.map(async (name) => {
       const gltf = await loader.loadAsync(`${base}${name}.glb`);
@@ -46,8 +63,7 @@ export async function loadAssets(
         if (mesh.isMesh) {
           const mat = mesh.material as THREE.MeshStandardMaterial;
           mat.metalness = 0;
-          const override = WINTER_COLORS[mat.name];
-          if (override !== undefined) mat.color.setHex(override);
+          if (!materials.has(mat)) materials.set(mat, mat.color.getHex());
         }
       });
       scenes[name] = gltf.scene;
@@ -55,5 +71,5 @@ export async function loadAssets(
       onProgress?.(++done, ASSET_NAMES.length);
     }),
   );
-  return new Assets(scenes, tops);
+  return new Assets(scenes, tops, materials);
 }
