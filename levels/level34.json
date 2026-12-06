@@ -1,7 +1,7 @@
 {
   "id": "level34",
   "name": "Slide to the Plate",
-  "par": 20,
+  "par": 27,
   "season": "winter",
   "tiles": [
     {
@@ -212,7 +212,7 @@
     {
       "q": 1,
       "r": 3,
-      "kind": "land"
+      "kind": "water"
     },
     {
       "q": 2,
