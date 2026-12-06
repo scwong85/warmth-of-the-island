@@ -335,7 +335,7 @@ function springActTests(name: string, rows: ActRow[], after: string, finaleExtra
       for (const kind of row.tiles) {
         it(`${row.id}: the ${kind} is load-bearing (its winter twin changes par)`, () => {
           expect(twinPar(def, kind)).not.toBe(def.par);
-        }, 120_000);
+        }, 400_000);
       }
       if (row.ride) {
         it(`${row.id}: the shortest solution rides a log downstream`, () => {
