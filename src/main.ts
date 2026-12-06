@@ -312,7 +312,7 @@ function renderCoach(): void {
   } else {
     $("coach-step").textContent = "Goal";
     $("coach-title").textContent =
-      level.goals.length > 1 ? "Push each load onto its gold ring" : `Push the ${level.initial.objects[0]!.type} onto the gold ring`;
+      level.goals.length > 1 ? "Push each load onto its gold ring" : `Push the ${(level.initial.objects.find((o) => o.id === level.goals[0]!.object) ?? level.initial.objects[0]!).type} onto the gold ring`;
     $("coach-text").textContent = hintFor(level, session.state, mode, input);
     buttons.style.display = "none";
   }
