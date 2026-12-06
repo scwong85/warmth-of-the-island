@@ -5,7 +5,7 @@ import { REFUSAL_TEXT } from "../src/ui/messages.ts";
 import { LEVEL_DEFS } from "../src/levels.ts";
 import { hintFor, previewActions } from "../src/ui/preview.ts";
 import { Session } from "../src/ui/session.ts";
-import { LEVEL1_TUTORIAL, LEVEL1_TUTORIAL_HOLD, LEVEL1_TUTORIAL_MOUSE, LEVEL2_INTRO, LEVEL3_INTRO, LEVEL4_INTRO, LEVEL7_INTRO, LEVEL8_INTRO, LEVEL12_INTRO, LEVEL14_INTRO, LEVEL31_INTRO, LEVEL26_INTRO, SPRING2_INTRO, SPRING3_INTRO, SPRING11_INTRO, SPRING12_INTRO, Tutorial, spring9Tutorial, level11Tutorial, spring1Tutorial, tutorialFor } from "../src/ui/tutorial.ts";
+import { LEVEL1_TUTORIAL, LEVEL1_TUTORIAL_HOLD, LEVEL1_TUTORIAL_MOUSE, LEVEL2_INTRO, LEVEL3_INTRO, LEVEL4_INTRO, LEVEL7_INTRO, LEVEL8_INTRO, LEVEL12_INTRO, LEVEL14_INTRO, LEVEL31_INTRO, LEVEL26_INTRO, SPRING2_INTRO, SPRING3_INTRO, SPRING11_INTRO, SPRING12_INTRO, SPRING16_INTRO, SPRING18_INTRO, Tutorial, spring9Tutorial, level11Tutorial, spring1Tutorial, tutorialFor } from "../src/ui/tutorial.ts";
 
 const level = loadLevel(level1Def as LevelDef);
 
@@ -107,7 +107,9 @@ describe("spring 9 tutorial (driftwood)", () => {
     expect(tutorialFor("spring9")).toEqual(spring9Tutorial());
     expect(tutorialFor("spring11")).toBe(SPRING11_INTRO);
     expect(tutorialFor("spring12")).toBe(SPRING12_INTRO);
-    for (const s of [...SPRING11_INTRO, ...SPRING12_INTRO]) expect(s.text.length).toBeLessThanOrEqual(190);
+    expect(tutorialFor("spring16")).toBe(SPRING16_INTRO);
+    expect(tutorialFor("spring18")).toBe(SPRING18_INTRO);
+    for (const s of [...SPRING11_INTRO, ...SPRING12_INTRO, ...SPRING16_INTRO, ...SPRING18_INTRO]) expect(s.text.length).toBeLessThanOrEqual(190);
   });
 });
 

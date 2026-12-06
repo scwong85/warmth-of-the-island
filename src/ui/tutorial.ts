@@ -342,6 +342,26 @@ export const SPRING3_INTRO: TutorialStep[] = [
   },
 ];
 
+/** Spring 16 brings in the seed. */
+export const SPRING16_INTRO: TutorialStep[] = [
+  {
+    title: "The seed",
+    text: "A seed is cold ground that keeps the warmth you give it. When it warms up it grows a shrub that blocks for good. Grow one where the stove must stop.",
+    guides: [{ kind: "stove" }, { kind: "goal" }],
+    wait: { kind: "ack" },
+  },
+];
+
+/** Spring 18 brings in soft mud. */
+export const SPRING18_INTRO: TutorialStep[] = [
+  {
+    title: "Soft mud",
+    text: "Mud carries everything, but a load in soft mud cannot be pushed. Take the mud's warmth to freeze it. That needs room in your stone, so spend some warmth first.",
+    guides: [{ kind: "stove" }, { kind: "goal" }],
+    wait: { kind: "ack" },
+  },
+];
+
 /** Spring 9 brings in the driftwood log: walk the log round to the channel, push it in and step onto it. */
 export const SPRING9_ACTIONS: [Dir, string][] = [
   [0, "Walk into the log to push it, like a crate. Logs are light: thin ice carries them too."],
@@ -415,6 +435,8 @@ export function tutorialFor(levelId: string, input: Input = "touch"): TutorialSt
   if (levelId === "spring9") return spring9Tutorial();
   if (levelId === "spring11") return SPRING11_INTRO;
   if (levelId === "spring12") return SPRING12_INTRO;
+  if (levelId === "spring16") return SPRING16_INTRO;
+  if (levelId === "spring18") return SPRING18_INTRO;
   return null;
 }
 

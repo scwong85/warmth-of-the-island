@@ -576,11 +576,18 @@ async function springAct2(browser, steps9, river) {
     await p.page.screenshot({ path: path.join(OUT, `m3-spring${n - 30}.png`) });
     await p.context.close();
   }
+  for (let n = 46; n <= 51; n++) {
+    const l = `desktop (level ${n}, spring act 3)`;
+    const p = await open(browser, { viewport: vp }, l, PAGE_URL.replace("level=1", `level=${n}`));
+    await checkBoard(p.page, l, vp);
+    await p.page.screenshot({ path: path.join(OUT, `m3-spring${n - 30}.png`) });
+    await p.context.close();
+  }
 }
 
-/** Every spring level with a card (slots 1, 2, 3, 9, 11, 12): the card opens as the centred dialog, fully on screen, with tappable buttons, and Next, Skip and (desktop) Escape all dismiss it. */
+/** Every spring level with a card (slots 1, 2, 3, 9, 11, 12, 16, 18): the card opens as the centred dialog, fully on screen, with tappable buttons, and Next, Skip and (desktop) Escape all dismiss it. */
 async function springDialogs(browser) {
-  const cards = [[31, "spring 1", "Spring is coming"], [32, "spring 2", null], [33, "spring 3", null], [39, "spring 9", "Driftwood"], [41, "spring 11", "The river"], [42, "spring 12", "Ride the log"]];
+  const cards = [[31, "spring 1", "Spring is coming"], [32, "spring 2", null], [33, "spring 3", null], [39, "spring 9", "Driftwood"], [41, "spring 11", "The river"], [42, "spring 12", "Ride the log"], [46, "spring 16", "The seed"], [48, "spring 18", "Soft mud"]];
   const setups = [
     ["desktop", { viewport: { width: 1100, height: 700 } }, false],
     ["iPhone 13 landscape", { ...devices["iPhone 13 landscape"] }, true],

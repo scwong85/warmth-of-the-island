@@ -113,3 +113,16 @@ The driftwood log and the river current (rules in CLAUDE.md and docs/plan-spring
 | 13 | Two Rafts (spring13) | 34 | 3 | 4 (1) | The river ends at the island, but the bank only touches its second-last tile. Send both logs down: the first stops at the end, the second stops against it, and the two make a bridge. Pushing the first log west traps it in the corner. |
 | 14 | Thaw the River (spring14) | 35 | 5 | many (several) | The river is thin ice bending round a rock, so the log cannot be pushed along it. Push the stove over the thick ice first, then light the sun stone: the thaw opens the whole river, the log drifts round the bend, and it is frozen in and pushed to its ring. Lighting the sun stone first thins the stove's ice and ruins the level. Known miss: 5 shortest plans (the plan asked for 4). |
 | 15 | Logjam (spring15) | 34 | 3 | 5 (1) | Ice Dam's crossing, then the log has a second job: freeze it in at the river's end and push it onto the plate, which opens the gate on the crate's way. Pushing the log into the west corner ruins the level. Known misses: par 34 (the plan asked for 40-46) and one dead first move (the plan asked for 2). Longer versions, with a stove that must first be pushed onto a plate or a second log, reached par 38-40 but needed more than the 2M-node solver budget. |
+
+## Spring, act 3: seed and mud (spring slots 16 to 21, stone of two)
+
+The seed (cold ground that grows a shrub at 0, blocking for good) and mud (carries everyone, but a load in soft mud cannot be pushed until it is frozen). `tests/levels.test.ts` ("spring act 3") checks each level's par range, the stone of two, and that every new tile is load-bearing: turning seeds into hearths, mud into water at the same offset, slides into land, rivers into water or logs into crates changes par or makes the level impossible. Intro cards for slots 16 and 18.
+
+| Slot | Name (id) | Par | Plans | Idea |
+|---|---|---|---|---|
+| 16 | First Green (spring16) | 18-22 | 8 max | Intro card. Warm a seed beside the slide so the shrub stops the stove where the slide would carry it past. |
+| 17 | Hedge Row (spring17) | 26-30 | 6 max | Log down a river onto a deep pool, then a shrub grown at the end of the slide as a stop. Known miss: the river twin ties on par. |
+| 18 | Spring Mud (spring18) | 22-26 | 6 max | Intro card. The stove must cross soft mud: take the mud's warmth to freeze it, after spending some of the stone first. |
+| 19 | Mud Brake (spring19) | 33 | 6 | Mud stops a slide that would otherwise carry the crate on; the stone starts full, so it is spent before mud can be frozen. 8 first moves, 3 dead. Known miss: 6 shortest plans (target 5). |
+| 20 | Seeds and Fire (spring20) | 29 | about 12000 | Seeds, mud, a hearth and a gate. Known misses: par 29 (target 34-40) and far too many shortest plans (target 4), so this level is too loose and should be redesigned in a later pass. Seed and mud are load-bearing. |
+| 21 | Meadow (spring21) | 41 | 4 | Finale: seed, mud, slide and log together; the log crosses the river, the shrub stops the crate. Known misses: par 41 sits at the low end of 42-48 and 4 shortest plans (target 3). |

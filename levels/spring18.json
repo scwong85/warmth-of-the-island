@@ -1,0 +1,408 @@
+{
+  "id": "spring18",
+  "name": "Spring Mud",
+  "par": 22,
+  "season": "spring",
+  "tiles": [
+    {
+      "q": 1,
+      "r": 1,
+      "kind": "rock"
+    },
+    {
+      "q": 2,
+      "r": 1,
+      "kind": "land"
+    },
+    {
+      "q": 3,
+      "r": 1,
+      "kind": "land"
+    },
+    {
+      "q": 4,
+      "r": 1,
+      "kind": "land"
+    },
+    {
+      "q": 5,
+      "r": 1,
+      "kind": "land"
+    },
+    {
+      "q": 6,
+      "r": 1,
+      "kind": "land"
+    },
+    {
+      "q": 7,
+      "r": 1,
+      "kind": "land"
+    },
+    {
+      "q": 8,
+      "r": 1,
+      "kind": "land"
+    },
+    {
+      "q": 9,
+      "r": 1,
+      "kind": "land"
+    },
+    {
+      "q": 10,
+      "r": 1,
+      "kind": "land"
+    },
+    {
+      "q": 11,
+      "r": 1,
+      "kind": "land"
+    },
+    {
+      "q": 12,
+      "r": 1,
+      "kind": "land"
+    },
+    {
+      "q": 13,
+      "r": 1,
+      "kind": "land"
+    },
+    {
+      "q": 14,
+      "r": 1,
+      "kind": "land"
+    },
+    {
+      "q": 0,
+      "r": 2,
+      "kind": "rock"
+    },
+    {
+      "q": 1,
+      "r": 2,
+      "kind": "land"
+    },
+    {
+      "q": 2,
+      "r": 2,
+      "kind": "land"
+    },
+    {
+      "q": 3,
+      "r": 2,
+      "kind": "land"
+    },
+    {
+      "q": 4,
+      "r": 2,
+      "kind": "water",
+      "offset": 1
+    },
+    {
+      "q": 5,
+      "r": 2,
+      "kind": "mud"
+    },
+    {
+      "q": 6,
+      "r": 2,
+      "kind": "land"
+    },
+    {
+      "q": 7,
+      "r": 2,
+      "kind": "land"
+    },
+    {
+      "q": 8,
+      "r": 2,
+      "kind": "land"
+    },
+    {
+      "q": 9,
+      "r": 2,
+      "kind": "land"
+    },
+    {
+      "q": 10,
+      "r": 2,
+      "kind": "land"
+    },
+    {
+      "q": 11,
+      "r": 2,
+      "kind": "land"
+    },
+    {
+      "q": 12,
+      "r": 2,
+      "kind": "land"
+    },
+    {
+      "q": 13,
+      "r": 2,
+      "kind": "land"
+    },
+    {
+      "q": 0,
+      "r": 3,
+      "kind": "rock"
+    },
+    {
+      "q": 1,
+      "r": 3,
+      "kind": "rock"
+    },
+    {
+      "q": 2,
+      "r": 3,
+      "kind": "rock"
+    },
+    {
+      "q": 3,
+      "r": 3,
+      "kind": "rock"
+    },
+    {
+      "q": 4,
+      "r": 3,
+      "kind": "seed",
+      "offset": -1
+    },
+    {
+      "q": 5,
+      "r": 3,
+      "kind": "rock"
+    },
+    {
+      "q": 6,
+      "r": 3,
+      "kind": "rock"
+    },
+    {
+      "q": 7,
+      "r": 3,
+      "kind": "rock"
+    },
+    {
+      "q": 8,
+      "r": 3,
+      "kind": "rock"
+    },
+    {
+      "q": 9,
+      "r": 3,
+      "kind": "rock"
+    },
+    {
+      "q": 10,
+      "r": 3,
+      "kind": "rock"
+    },
+    {
+      "q": 11,
+      "r": 3,
+      "kind": "rock"
+    },
+    {
+      "q": 12,
+      "r": 3,
+      "kind": "land"
+    },
+    {
+      "q": 13,
+      "r": 3,
+      "kind": "rock"
+    },
+    {
+      "q": -1,
+      "r": 4,
+      "kind": "rock"
+    },
+    {
+      "q": 0,
+      "r": 4,
+      "kind": "rock"
+    },
+    {
+      "q": 1,
+      "r": 4,
+      "kind": "rock"
+    },
+    {
+      "q": 2,
+      "r": 4,
+      "kind": "rock"
+    },
+    {
+      "q": 3,
+      "r": 4,
+      "kind": "rock"
+    },
+    {
+      "q": 4,
+      "r": 4,
+      "kind": "rock"
+    },
+    {
+      "q": 5,
+      "r": 4,
+      "kind": "rock"
+    },
+    {
+      "q": 6,
+      "r": 4,
+      "kind": "rock"
+    },
+    {
+      "q": 7,
+      "r": 4,
+      "kind": "rock"
+    },
+    {
+      "q": 8,
+      "r": 4,
+      "kind": "rock"
+    },
+    {
+      "q": 9,
+      "r": 4,
+      "kind": "rock"
+    },
+    {
+      "q": 10,
+      "r": 4,
+      "kind": "rock"
+    },
+    {
+      "q": 11,
+      "r": 4,
+      "kind": "land"
+    },
+    {
+      "q": 12,
+      "r": 4,
+      "kind": "rock"
+    },
+    {
+      "q": -1,
+      "r": 5,
+      "kind": "rock"
+    },
+    {
+      "q": 0,
+      "r": 5,
+      "kind": "rock"
+    },
+    {
+      "q": 1,
+      "r": 5,
+      "kind": "rock"
+    },
+    {
+      "q": 2,
+      "r": 5,
+      "kind": "rock"
+    },
+    {
+      "q": 3,
+      "r": 5,
+      "kind": "rock"
+    },
+    {
+      "q": 4,
+      "r": 5,
+      "kind": "rock"
+    },
+    {
+      "q": 5,
+      "r": 5,
+      "kind": "rock"
+    },
+    {
+      "q": 6,
+      "r": 5,
+      "kind": "rock"
+    },
+    {
+      "q": 7,
+      "r": 5,
+      "kind": "rock"
+    },
+    {
+      "q": 8,
+      "r": 5,
+      "kind": "rock"
+    },
+    {
+      "q": 9,
+      "r": 5,
+      "kind": "rock"
+    },
+    {
+      "q": 10,
+      "r": 5,
+      "kind": "land"
+    },
+    {
+      "q": 11,
+      "r": 5,
+      "kind": "rock"
+    },
+    {
+      "q": 12,
+      "r": 5,
+      "kind": "rock"
+    }
+  ],
+  "player": {
+    "q": 3,
+    "r": 2
+  },
+  "carried": 0,
+  "capacity": 2,
+  "objects": [
+    {
+      "id": "stove",
+      "type": "stove",
+      "q": 2,
+      "r": 2
+    }
+  ],
+  "goals": [
+    {
+      "object": "stove",
+      "q": 10,
+      "r": 5
+    }
+  ],
+  "scenery": [
+    {
+      "asset": "pine",
+      "q": 3,
+      "r": -1
+    },
+    {
+      "asset": "birch",
+      "q": 10,
+      "r": -1
+    },
+    {
+      "asset": "cottage",
+      "q": 14,
+      "r": 2
+    },
+    {
+      "asset": "pine",
+      "q": 2,
+      "r": 6
+    },
+    {
+      "asset": "birch",
+      "q": 8,
+      "r": 7
+    }
+  ]
+}
