@@ -578,6 +578,48 @@ async function springAct2(browser, steps9, river) {
   }
 }
 
+/** Every spring level with a card (slots 1, 2, 3, 9, 11, 12): the card opens as the centred dialog, fully on screen, with tappable buttons, and Next, Skip and (desktop) Escape all dismiss it. */
+async function springDialogs(browser) {
+  const cards = [[31, "spring 1", "Spring is coming"], [32, "spring 2", null], [33, "spring 3", null], [39, "spring 9", "Driftwood"], [41, "spring 11", "The river"], [42, "spring 12", "Ride the log"]];
+  const setups = [
+    ["desktop", { viewport: { width: 1100, height: 700 } }, false],
+    ["iPhone 13 landscape", { ...devices["iPhone 13 landscape"] }, true],
+    ["Pixel 7 landscape", { ...devices["Pixel 7 landscape"] }, true],
+  ];
+  for (const [dev, options, touch] of setups) {
+    for (const [slot, name, title] of cards) {
+      const label = `${dev} (${name} dialog)`;
+      for (const how of touch ? ["next", "skip"] : ["next", "skip", "escape"]) {
+        const { context, page } = await open(browser, options, `${label} ${how}`, PAGE_URL.replace("level=1", `level=${slot}`));
+        const vp = page.viewportSize();
+        check(await page.isVisible("#tip"), `${label}: the card should open as the centred dialog, not the side card`);
+        if (title) check((await page.textContent("#tip-title")) === title, `${label}: first card should be "${title}", got "${await page.textContent("#tip-title")}"`);
+        const b = await page.locator("#tip").boundingBox();
+        check(b && b.x >= 0 && b.y >= 0 && b.x + b.width <= vp.width && b.y + b.height <= vp.height, `${label}: the dialog is not fully on screen`);
+        check(b && Math.abs(b.x + b.width / 2 - vp.width / 2) < 40, `${label}: the dialog is not centred across (box ${JSON.stringify(b)}, viewport ${vp.width}x${vp.height})`);
+        check(b && Math.abs(b.y + b.height / 2 - vp.height / 2) < vp.height * 0.3, `${label}: the dialog is not centred down (box ${JSON.stringify(b)}, viewport ${vp.width}x${vp.height})`);
+        for (const id of ["#tip-ok", "#tip-skip"]) {
+          if (!(await page.isVisible(id))) continue;
+          const t = await page.locator(id).boundingBox();
+          check(t && t.height >= 44 && t.width >= 44 && t.x >= 0 && t.y >= 0 && t.x + t.width <= vp.width && t.y + t.height <= vp.height, `${label}: ${id} is under 44px or off screen`);
+        }
+        await page.waitForTimeout(500); // a card that has just opened ignores taps for 450 ms
+        if (how === "next" && slot === 41 && dev !== "desktop") await page.screenshot({ path: path.join(OUT, "m3-spring-dialog-phone.png") });
+        if (how === "next" && slot === 41 && dev === "desktop") await page.screenshot({ path: path.join(OUT, "m3-spring-dialog.png") });
+        if (!(await page.isVisible("#tip-ok"))) { problems.push(`${label} ${how}: the dialog has no visible Next or Got it button`); await context.close(); continue; }
+        if (how === "escape") await page.keyboard.press("Escape");
+        else if (how === "skip" && (await page.isVisible("#tip-skip"))) await (touch ? page.tap("#tip-skip") : page.click("#tip-skip"));
+        else await (touch ? page.tap("#tip-ok") : page.click("#tip-ok"));
+        // reading cards may chain (tutorials): keep dismissing until none is left, at most 6
+        for (let i = 0; i < 6 && (await page.isVisible("#tip")); i++) { await page.waitForTimeout(500); if (how === "escape") await page.keyboard.press("Escape"); else await (touch ? page.tap("#tip-ok") : page.click("#tip-ok")); }
+        await page.waitForTimeout(200);
+        check(!(await page.isVisible("#tip")), `${label}: the dialog could not be dismissed with ${how}`);
+        await context.close();
+      }
+    }
+  }
+}
+
 async function screens(browser) {
   const label = "screens";
   const context = await browser.newContext({ ...devices["iPhone 13 landscape"] });
@@ -671,6 +713,7 @@ async function main() {
     await slideLevel(browser, solution("levels/level26.json"), 23, "Deep pond", "m3-deep.png");
     await deepBoards(browser);
     await springLevels(browser, solution("levels/spring1.json"));
+    await springDialogs(browser);
     await springAct2(browser, solution("levels/spring9.json"), { id: "spring11", slot: 41, steps: solution("levels/spring11.json") });
     await screens(browser);
     await portrait(browser);

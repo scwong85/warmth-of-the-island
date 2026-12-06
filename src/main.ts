@@ -293,19 +293,16 @@ let tipShownAt = 0;
 const tipFresh = (): boolean => performance.now() - tipShownAt < 450;
 
 /**
- * Put the tutorial card where it hides least of what the step points at: the middle of the screen if that is clear,
- * otherwise the top or the bottom. Without guides it keeps the keeper, the loads and the rings in view.
+ * Put the tutorial card in the middle of the screen. Only a step that points at the keeper moves it (to the top, the
+ * bottom or a side) when the middle would hide the keeper.
  */
 function placeTip(): void {
   const tip = $("tip");
   const step = tutorial!.step;
+  // Only a card that points at the keeper ("This is you") keeps clear of it. Every other reading card sits in the
+  // middle: the board is dimmed behind it, and a card that slid to the top or a side column read as a stray panel.
   const tiles: number[] = [];
-  const kinds = new Set(step.guides.map((g) => g.kind));
-  const all = step.guides.length === 0;
-  if (all || kinds.has("keeper")) tiles.push(session.state.player);
-  if (all || kinds.has("stove")) tiles.push(...session.state.objects.map((o) => o.tile));
-  if (all || kinds.has("goal")) tiles.push(...level.goals.map((g) => g.tile));
-  for (const g of step.guides) if (g.kind === "tile") tiles.push(tileFor(g.dir));
+  if (step.guides.some((g) => g.kind === "keeper")) tiles.push(session.state.player);
   const pts = tiles.map((t) => view.tileToClient(t));
   tip.style.margin = "0";
   tip.style.right = "auto";
