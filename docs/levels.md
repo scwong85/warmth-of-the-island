@@ -127,7 +127,7 @@ The seed (cold ground that grows a shrub at 0, blocking for good) and mud (carri
 | 20 | Seeds and Fire (spring20) | 41 | 16 | Redone in S4. The stove goes through the gate that the hearth opens; the same small supply must light the hearth, freeze the soft mud on its way and not wake the seed. 12 first moves, 2 dead. Seed and mud are load-bearing (seed twin unsolvable, mud twin par 45). Known misses: par 41 (target 30-36) and 16 shortest plans (target 6); still far tighter than the first version (about 12,000 plans). |
 | 21 | Meadow (spring21) | 41 | 4 | Finale: seed, mud, slide and log together; the log crosses the river, the shrub stops the crate. Known misses: par 41 sits at the low end of 42-48 and 4 shortest plans (target 3). |
 
-## Spring, act 4: seal bay (spring slots 22 to 24, stone of two; cut from five levels in December 2026)
+## Spring, act 4: seal bay (spring slots 22 and 23, stone of two; cut from five levels in December 2026)
 
 The seal pup (rules in CLAUDE.md, tests in tests/seal.test.ts). Seal levels are slow to analyse and search, so the act was cut to slots 22 to 24 and the sluice moved to the finale (docs/plan-spring.md, "Decision"). A seal has no winter twin (only a seal's goal may sit on water), so the act's tests check par, the stone of two and the river twin where there is a river.
 
@@ -135,4 +135,4 @@ The seal pup (rules in CLAUDE.md, tests in tests/seal.test.ts). Seal levels are 
 |---|---|---|---|---|
 | 22 | Seal Pup (spring22) | 18 | 5 | Intro card. Push the pup along a channel of thin ice: open each tile in its way with warmth taken from behind it, and freeze the tile it leaves so you can follow. 14 legal first moves, none ruins it (known miss: the plan asked for one dead first move; this is the intro). |
 | 23 | Against the Stream (spring23) | 26 | 4 | A thick river tile sits between the pup and its goal: give it warmth and the current carries the pup on; freeze the next tile to stop it at the ring. River twin (still water) is par 27. 10 legal first moves, none ruins it (known miss: dead first moves, target 1). |
-| 24 | Deep Thaw (not built) | | | Planned: seal, thaw stone and deep pond; random search and the generator did not find a solvable board in range within the solver budget. See docs/plan-spring.md. |
+| 24 | Deep Thaw (not built) | | | Moved into the finale (S6). Random search and the generator did not find a solvable seal, thaw and deep-pond board in range within the solver budget; it may be redesigned as a single-load seal and thaw level. |
