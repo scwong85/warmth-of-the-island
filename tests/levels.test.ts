@@ -317,6 +317,11 @@ const SPRING_ACT3: ActRow[] = [
   { id: "spring21", par: [41, 48], plans: 4, tiles: ["seed", "mud", "slide", "log"] }, // known miss: 4 shortest plans (target 3)
 ];
 
+// Act 4 (S5). The seal is load-bearing by itself: only a seal's goal may sit on water, so there is no winter twin.
+const SPRING_ACT4: ActRow[] = [
+  { id: "spring22", par: [18, 22], plans: 8, tiles: [], noDead: "intro level: the push is gentle, no first move ruins it" },
+];
+
 function springActTests(name: string, rows: ActRow[], after: string, finaleExtra: boolean): void {
   describe(name, () => {
     it("follows the act before it, in plan order", () => {
@@ -371,3 +376,4 @@ function springActTests(name: string, rows: ActRow[], after: string, finaleExtra
 
 springActTests("spring act 2", SPRING_ACT2, "spring8", true);
 springActTests("spring act 3", SPRING_ACT3, "spring15", true);
+springActTests("spring act 4", SPRING_ACT4, "spring21", false);
