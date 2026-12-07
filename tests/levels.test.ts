@@ -313,7 +313,7 @@ const SPRING_ACT3: ActRow[] = [
   { id: "spring17", par: [26, 30], plans: 6, tiles: ["seed", "log"] }, // known miss: the river twin ties on par (a water tile there is frozen instead)
   { id: "spring18", par: [22, 26], plans: 6, tiles: ["mud"] },
   { id: "spring19", par: [30, 34], plans: 6, tiles: ["mud", "slide"] }, // known miss: 6 shortest plans (target 5)
-  { id: "spring20", par: [29, 29], plans: 12000, tiles: ["seed", "mud"] }, // known miss: par 29 (target 34-40) and about 12000 shortest plans (target 4)
+  { id: "spring20", par: [41, 41], plans: 16, tiles: ["seed", "mud"] }, // redone in S4; known miss: par 41 (target 30-36) and 16 shortest plans (target 6)
   { id: "spring21", par: [41, 48], plans: 4, tiles: ["seed", "mud", "slide", "log"] }, // known miss: 4 shortest plans (target 3)
 ];
 

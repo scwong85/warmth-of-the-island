@@ -1,7 +1,7 @@
 {
   "id": "spring20",
   "name": "Seeds and Fire",
-  "par": 29,
+  "par": 41,
   "season": "spring",
   "tiles": [
     {
@@ -12,13 +12,13 @@
     {
       "q": 2,
       "r": 1,
-      "kind": "seed",
-      "offset": -1
+      "kind": "land"
     },
     {
       "q": 3,
       "r": 1,
-      "kind": "rock"
+      "kind": "water",
+      "offset": -1
     },
     {
       "q": 4,
@@ -28,7 +28,7 @@
     {
       "q": 5,
       "r": 1,
-      "kind": "mud"
+      "kind": "land"
     },
     {
       "q": 6,
@@ -38,28 +38,27 @@
     {
       "q": 7,
       "r": 1,
-      "kind": "rock"
+      "kind": "land"
     },
     {
       "q": 8,
       "r": 1,
-      "kind": "rock"
+      "kind": "land"
     },
     {
       "q": 9,
       "r": 1,
-      "kind": "mud"
+      "kind": "land"
     },
     {
       "q": 10,
       "r": 1,
-      "kind": "rock"
+      "kind": "land"
     },
     {
       "q": 11,
       "r": 1,
-      "kind": "seed",
-      "offset": -1
+      "kind": "land"
     },
     {
       "q": 0,
@@ -74,23 +73,23 @@
     {
       "q": 2,
       "r": 2,
-      "kind": "mud"
+      "kind": "land"
     },
     {
       "q": 3,
       "r": 2,
-      "kind": "water",
-      "offset": 1
+      "kind": "rock"
     },
     {
       "q": 4,
       "r": 2,
-      "kind": "mud"
+      "kind": "land"
     },
     {
       "q": 5,
       "r": 2,
-      "kind": "mud"
+      "kind": "water",
+      "offset": 1
     },
     {
       "q": 6,
@@ -106,19 +105,17 @@
     {
       "q": 8,
       "r": 2,
-      "kind": "land"
+      "kind": "mud"
     },
     {
       "q": 9,
       "r": 2,
-      "kind": "water",
-      "offset": 1
+      "kind": "land"
     },
     {
       "q": 10,
       "r": 2,
-      "kind": "water",
-      "offset": 1
+      "kind": "land"
     },
     {
       "q": 0,
@@ -128,13 +125,13 @@
     {
       "q": 1,
       "r": 3,
-      "kind": "rock"
+      "kind": "hearth",
+      "offset": -1
     },
     {
       "q": 2,
       "r": 3,
-      "kind": "hearth",
-      "offset": -1
+      "kind": "land"
     },
     {
       "q": 3,
@@ -144,7 +141,7 @@
     {
       "q": 4,
       "r": 3,
-      "kind": "land"
+      "kind": "water"
     },
     {
       "q": 5,
@@ -154,27 +151,83 @@
     {
       "q": 6,
       "r": 3,
-      "kind": "seed",
-      "offset": -1
+      "kind": "rock"
     },
     {
       "q": 7,
       "r": 3,
-      "kind": "rock"
+      "kind": "land"
     },
     {
       "q": 8,
       "r": 3,
-      "kind": "mud"
+      "kind": "seed",
+      "offset": -1
     },
     {
       "q": 9,
       "r": 3,
-      "kind": "land"
+      "kind": "rock"
     },
     {
       "q": 10,
       "r": 3,
+      "kind": "land"
+    },
+    {
+      "q": -1,
+      "r": 4,
+      "kind": "land"
+    },
+    {
+      "q": 0,
+      "r": 4,
+      "kind": "rock"
+    },
+    {
+      "q": 1,
+      "r": 4,
+      "kind": "land"
+    },
+    {
+      "q": 2,
+      "r": 4,
+      "kind": "land"
+    },
+    {
+      "q": 3,
+      "r": 4,
+      "kind": "water",
+      "offset": 1
+    },
+    {
+      "q": 4,
+      "r": 4,
+      "kind": "rock"
+    },
+    {
+      "q": 5,
+      "r": 4,
+      "kind": "rock"
+    },
+    {
+      "q": 6,
+      "r": 4,
+      "kind": "rock"
+    },
+    {
+      "q": 7,
+      "r": 4,
+      "kind": "rock"
+    },
+    {
+      "q": 8,
+      "r": 4,
+      "kind": "land"
+    },
+    {
+      "q": 9,
+      "r": 4,
       "kind": "land"
     }
   ],
@@ -186,16 +239,16 @@
   "capacity": 2,
   "objects": [
     {
-      "id": "crate",
-      "type": "crate",
-      "q": 1,
+      "id": "stove",
+      "type": "stove",
+      "q": 2,
       "r": 2
     }
   ],
   "goals": [
     {
-      "object": "crate",
-      "q": 8,
+      "object": "stove",
+      "q": 10,
       "r": 2
     }
   ],
@@ -218,12 +271,12 @@
     {
       "asset": "pine",
       "q": 1,
-      "r": 6
+      "r": 7
     },
     {
       "asset": "birch",
       "q": 7,
-      "r": 6
+      "r": 7
     }
   ]
 }
