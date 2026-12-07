@@ -216,6 +216,17 @@ Rows 22 to 30 above are the first sketch; the revised plan below replaces them.
 
 Targets: at least 3 legal first moves and 1 dead (from slot 26, at least 4 and 2); every new tile load-bearing against its twin; warmth tiles at most 10; at most 3 movable objects (4 only in slot 30, in separate rooms); `analyze` and every twin under 2M nodes. Finale par drops from 48-70 to 36-56; difficulty is held by the plan count (2 or fewer from slot 28) and dead first moves instead.
 
+### Decision (December 2026): act 4 is cut to three levels
+
+Seal levels are slow to analyse (a 3-row board with a seal and a river takes about a minute to analyse, and the generator manages a few boards an hour), so act 4 is cut to slots 22 to 24 (seal, seal and river, deep thaw). The sluice moves into the finale, which grows to six levels, slots 25 to 30. Slot numbers and names are unchanged; only the act boundary moves:
+
+| Act | Slots | Stone | Teaches | Recaps |
+|---|---|---|---|---|
+| 4 Seal Bay | 22-24 | 2-3 | seal pup | river, deep pond, thaw |
+| 5 Finale | 25-30 | 2-3 | sluice (slot 25), then combinations | everything |
+
+Milestones: S5 is act 4 (22-24); S6 is the finale (25-30) and the difficulty sweep. Slot 25's intro card (`SPRING25_INTRO`) is already written. Slot 26 (Mother Seal) is now the first finale level, not an act peak: its targets drop to par 30-38 and 3 plans.
+
 ### How the finale stays inside the budget
 - Rooms: slot 30 is built as four small rooms joined by gates that open in a fixed order (plate, hearth, thaw), so each room is a small puzzle and the solver's frontier stays narrow.
 - Rock corridors and one-tile chokepoints, at most 10 warmth tiles, a stone of two where three would add states without adding ideas.
@@ -247,8 +258,8 @@ Targets: at least 3 legal first moves and 1 dead (from slot 26, at least 4 and 2
 | S2 | Log and river: shared keeper tile, `settle`, goals-left heuristic, drift animation, log and river art. Act 2 (9-15). | Drift always ends (test); riding replays through `step`; act 2 meets targets. |
 | S3 | Act 3 (16-21) with seed and mud art. | Targets met; load-bearing tests for seed and mud. |
 | S4 | Seal pup and sluice: rules, refusals (`seal_land`, `seal_freeze`), drift for both, tests (seal never below temperature 1 on random play; sluice loop check in both settings; BFS cross-check on tiny boards), art (seal pup, mother as scenery, sluice tile), intro cards for slots 22 and 25. Slot 20 redone. | Tests pass; slot 20 meets its revised row. No new levels besides slot 20. |
-| S5 | Act 4 (22-26). | Each level meets its revised row or lists its miss; load-bearing tests for seal and sluice; browser check plays slot 22's card. |
-| S6 | Finale (27-30), the difficulty test over all spring levels, docs/levels.md notes. | Every spring level passes the targets test or lists its miss; playtest of slots 1, 9, 16, 22 and 30 by at least 2 people. |
+| S5 | Act 4 (22-24, cut from 22-26 by the December 2026 decision above). | Each level meets its revised row or lists its miss; load-bearing tests for seal and sluice; browser check plays slot 22's card. |
+| S6 | Finale (25-30, six levels: the sluice, then combinations), the difficulty test over all spring levels, docs/levels.md notes. | Every spring level passes the targets test or lists its miss; playtest of slots 1, 9, 16, 22 and 30 by at least 2 people. |
 
 ## How to verify difficulty
 For each level, record in docs/levels.md and check in tests/levels.test.ts:
