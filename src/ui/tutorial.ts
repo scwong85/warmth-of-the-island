@@ -362,6 +362,26 @@ export const SPRING18_INTRO: TutorialStep[] = [
   },
 ];
 
+/** Spring 22 brings in the seal pup (S4). */
+export const SPRING22_INTRO: TutorialStep[] = [
+  {
+    title: "The seal pup",
+    text: "The pup only swims in open water. Walk into it and it swims one tile on while you stay put. Melt its way, but keep ice to stand on beside it.",
+    guides: [{ kind: "stove" }, { kind: "goal" }],
+    wait: { kind: "ack" },
+  },
+];
+
+/** Spring 25 brings in the sluice (S4). */
+export const SPRING25_INTRO: TutorialStep[] = [
+  {
+    title: "The sluice",
+    text: "A sluice turns the river while every plate has a load on it. Take the load off and the current turns back. Set it before you send the log down.",
+    guides: [{ kind: "stove" }, { kind: "goal" }],
+    wait: { kind: "ack" },
+  },
+];
+
 /** Spring 9 brings in the driftwood log: walk the log round to the channel, push it in and step onto it. */
 export const SPRING9_ACTIONS: [Dir, string][] = [
   [0, "Walk into the log to push it, like a crate. Logs are light: thin ice carries them too."],
@@ -437,6 +457,8 @@ export function tutorialFor(levelId: string, input: Input = "touch"): TutorialSt
   if (levelId === "spring12") return SPRING12_INTRO;
   if (levelId === "spring16") return SPRING16_INTRO;
   if (levelId === "spring18") return SPRING18_INTRO;
+  if (levelId === "spring22") return SPRING22_INTRO;
+  if (levelId === "spring25") return SPRING25_INTRO;
   return null;
 }
 

@@ -165,7 +165,7 @@ function refresh(): void {
   $("lvl-num").textContent = chapter ? `${chapter.name} ${chapter.levels.indexOf(level.id) + 1} of ${chapter.levels.length}` : `Level ${index + 1} of ${LEVELS.length}`;
   $("level-name").textContent = level.name;
   const load = state.objects.find((o) => o.id === level.goals[0]!.object)?.type ?? "stove";
-  tags.stove.textContent = load[0]!.toUpperCase() + load.slice(1); // the tag names the load with the first goal
+  tags.stove.textContent = load === "seal" ? "Seal pup" : load[0]!.toUpperCase() + load.slice(1); // the tag names the load with the first goal
   $("moves").textContent = String(session.moves);
   const full = state.carried >= level.capacity;
   $("stone").classList.toggle("full", full);
@@ -374,7 +374,7 @@ function renderCoach(): void {
   } else {
     $("coach-step").textContent = "Goal";
     $("coach-title").textContent =
-      level.goals.length > 1 ? "Push each load onto its gold ring" : `Push the ${(level.initial.objects.find((o) => o.id === level.goals[0]!.object) ?? level.initial.objects[0]!).type} onto the gold ring`;
+      level.goals.length > 1 ? "Push each load onto its gold ring" : `Push the ${((t) => (t === "seal" ? "seal pup" : t))((level.initial.objects.find((o) => o.id === level.goals[0]!.object) ?? level.initial.objects[0]!).type)} onto the gold ring`;
     $("coach-text").textContent = hintFor(level, session.state, mode, input);
     buttons.style.display = "none";
   }
@@ -434,7 +434,8 @@ function act(kind: Intent | "transfer", dir: Dir): void {
   if (reason) {
     const target = level.neighbors[session.state.player]![dir];
     // pushes and melts are both about the object standing on the target tile
-    const thing = session.state.objects.find((o) => o.tile === target)?.type ?? "stove";
+    const type = session.state.objects.find((o) => o.tile === target)?.type ?? "stove";
+    const thing = type === "seal" ? "seal pup" : type;
     return refuse(tile, refusalText(reason, thing, input));
   }
   if (type === "move") session.move(dir);

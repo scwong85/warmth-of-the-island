@@ -23,17 +23,23 @@ export type Season = "winter" | "spring";
  *          like a boulder for the rest of the level. Not while anything stands on it.
  * mud      offset -1..0. Carries everyone in both states. Frozen (temperature -1 or colder) it is hard ground;
  *          soft, a load in it is stuck until the mud is frozen again.
- * river    water (offset -1..1) with a fixed flow direction. While open, a floating log on it drifts downstream
- *          after every push, take or give (never after a plain walk) until something stops it.
+ * river    water (offset -1..1) with a fixed flow direction. While open, a floating log or seal on it drifts
+ *          downstream after every push, take or give (never after a plain walk) until something stops it.
+ * sluice   a river tile with a second direction `alt`, used while every plate has an object on it. In the Level it
+ *          is stored as a river with `alt[tile]` set (docs/plan-spring.md, mechanic 9).
  */
 export type TileKind =
   | "land" | "water" | "rock" | "plate" | "gate" | "hearth" | "slide" | "deep"
-  | "thaw" | "snowbank" | "rotten" | "seed" | "mud" | "river";
+  | "thaw" | "snowbank" | "rotten" | "seed" | "mud" | "river" | "sluice";
 /**
  * A stove is heavy (needs thick ice). A crate is light (thin ice carries it too).
  * A log is light like a crate, and on open water it floats: a bridge the keeper can stand on, never pushed while afloat.
+ * A seal pup lives in open water only. Pushing it makes it swim one tile on while the keeper stays where they are.
  */
-export type ObjectType = "stove" | "crate" | "log";
+export type ObjectType = "stove" | "crate" | "log" | "seal";
+
+/** Decoration assets a level may place off the board. */
+export type SceneryAssetName = "cottage" | "pine" | "birch" | "seal_mother";
 
 /** Level file format (levels/*.json). */
 export interface LevelDef {
@@ -42,8 +48,11 @@ export interface LevelDef {
   /** Shortest solution in actions, checked by tests/levels.test.ts. Shown on the level menu. */
   par?: number;
   season: Season;
-  /** `dir` is the flow direction of a river tile (0 E, 1 NE, 2 NW, 3 W, 4 SW, 5 SE), and only rivers have one. */
-  tiles: { q: number; r: number; kind: TileKind; offset?: number; dir?: Dir }[];
+  /**
+   * `dir` is the flow direction of a river or sluice tile (0 E, 1 NE, 2 NW, 3 W, 4 SW, 5 SE), and only they have one.
+   * `alt` is a sluice's direction while every plate is loaded.
+   */
+  tiles: { q: number; r: number; kind: TileKind; offset?: number; dir?: Dir; alt?: Dir }[];
   player: { q: number; r: number };
   /** Warmth in the stone at the start, 0..capacity. */
   carried: number;
@@ -52,11 +61,11 @@ export interface LevelDef {
   objects: { id: string; type: ObjectType; q: number; r: number }[];
   /** Spring levels only: start after the thaw (every water-like tile one warmer). */
   thawed?: boolean;
-  /** One goal: this object must end on this tile. Use `goals` when several objects must arrive. */
+  /** One goal: this object must end on this tile (land, a plate or mud; open water for a seal). Use `goals` when several objects must arrive. */
   goal?: { object: string; q: number; r: number };
   goals?: { object: string; q: number; r: number }[];
   /** Decoration only, drawn on a rock islet off the board. Never affects the rules. */
-  scenery?: { asset: "cottage" | "pine" | "birch"; q: number; r: number }[];
+  scenery?: { asset: SceneryAssetName; q: number; r: number }[];
 }
 
 /** Static, immutable level data. Tiles are addressed by index everywhere else. */
@@ -72,7 +81,7 @@ export interface Level {
   capacity: number;
   /** Every object that must end on its tile, all at once, to win. */
   goals: { object: string; tile: number }[];
-  scenery: { asset: "cottage" | "pine" | "birch"; q: number; r: number }[];
+  scenery: { asset: SceneryAssetName; q: number; r: number }[];
   /** Tiles of kind plate and gate, so the rules need not scan every tile. */
   plates: number[];
   gates: number[];
@@ -84,6 +93,8 @@ export interface Level {
   hi: number[];
   /** Flow direction of each river tile, -1 elsewhere. */
   flow: number[];
+  /** A sluice's direction while every plate is loaded, -1 elsewhere (`flowAt`). */
+  alt: number[];
   /** Thaw stones; spring comes once any of them reaches offset 0. */
   thaws: number[];
   /** The level starts after the thaw. */

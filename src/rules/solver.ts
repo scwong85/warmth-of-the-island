@@ -129,7 +129,7 @@ function hexDist(level: Level, a: number, b: number): number {
 
 /**
  * Lower bound on the pushes still needed: each push moves one object one tile. On slick ice one push can carry a load
- * several tiles, and on a river a log drifts on its own, so those loads count only 1 while they are off their goal.
+ * several tiles, and on a river a log or a seal drifts on its own, so those loads count only 1 while they are off their goal.
  */
 function heuristic(level: Level, s: GameState): number {
   const slides = level.tileKinds.includes("slide");
@@ -138,7 +138,7 @@ function heuristic(level: Level, s: GameState): number {
   for (const g of level.goals) {
     const o = s.objects.find((x) => x.id === g.object)!;
     if (o.tile === g.tile) continue;
-    h += slides || (rivers && o.type === "log") ? 1 : hexDist(level, o.tile, g.tile);
+    h += slides || (rivers && (o.type === "log" || o.type === "seal")) ? 1 : hexDist(level, o.tile, g.tile);
   }
   return h;
 }

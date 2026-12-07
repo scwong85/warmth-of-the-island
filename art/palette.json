@@ -1,42 +1,133 @@
 {
-  "water":        { "color": "#2f6c9a" },
-  "water_light":  { "color": "#4f8fbb" },
-  "ice_thin":     { "color": "#9ccfe6" },
-  "ice_crack":    { "color": "#4a86ad" },
-  "ice_thick":    { "color": "#cfeaf8" },
-  "ice_edge":     { "color": "#9cc9e0" },
-  "rock":         { "color": "#868d96" },
-  "rock_dark":    { "color": "#5f666f" },
-  "snow":         { "color": "#eaf0f5" },
-  "iron":         { "color": "#2d2d31" },
-  "iron_light":   { "color": "#4c4c53" },
-  "wood":         { "color": "#8f5e37" },
-  "wood_dark":    { "color": "#5b3a22" },
-  "rope":         { "color": "#c9b58a" },
-  "red_ochre":    { "color": "#b5472f" },
-  "trim_white":   { "color": "#f1ece0" },
-  "roof_dark":    { "color": "#3c4048" },
-  "glass":        { "color": "#7fb6cc" },
-  "warm_glow":    { "color": "#ffa83a", "emissive": 2.0 },
-  "window_glow":  { "color": "#ffd58a", "emissive": 0.8 },
-  "skin":         { "color": "#e9b896" },
-  "coat_orange":  { "color": "#e07a3f" },
-  "cloth_teal":   { "color": "#2f6b6b" },
-  "cloth_cream":  { "color": "#ece3d0" },
-  "leather":      { "color": "#4a3426" },
-  "pine_green":   { "color": "#2f6249" },
-  "birch_bark":   { "color": "#e9e6df" },
-  "birch_mark":   { "color": "#3a3a3d" },
-  "birch_leaf":   { "color": "#b9c95a" },
-  "grass":        { "color": "#86a95c" },
-  "grass_dark":   { "color": "#5f8546" },
-  "mud":          { "color": "#6e4c33" },
-  "mud_wet":      { "color": "#4b3426" },
-  "mud_frost":    { "color": "#a99a8c" },
-  "slush":        { "color": "#c3d2dc" },
-  "rotten_ice":   { "color": "#a4b0b4" },
-  "rotten_crack": { "color": "#56636b" },
-  "sun_gold":     { "color": "#e6b04a" },
-  "leaf_green":   { "color": "#6fa94a" },
-  "bud_pink":     { "color": "#d98a8a" }
+  "water": {
+    "color": "#2f6c9a"
+  },
+  "water_light": {
+    "color": "#4f8fbb"
+  },
+  "ice_thin": {
+    "color": "#9ccfe6"
+  },
+  "ice_crack": {
+    "color": "#4a86ad"
+  },
+  "ice_thick": {
+    "color": "#cfeaf8"
+  },
+  "ice_edge": {
+    "color": "#9cc9e0"
+  },
+  "rock": {
+    "color": "#868d96"
+  },
+  "rock_dark": {
+    "color": "#5f666f"
+  },
+  "snow": {
+    "color": "#eaf0f5"
+  },
+  "iron": {
+    "color": "#2d2d31"
+  },
+  "iron_light": {
+    "color": "#4c4c53"
+  },
+  "wood": {
+    "color": "#8f5e37"
+  },
+  "wood_dark": {
+    "color": "#5b3a22"
+  },
+  "rope": {
+    "color": "#c9b58a"
+  },
+  "red_ochre": {
+    "color": "#b5472f"
+  },
+  "trim_white": {
+    "color": "#f1ece0"
+  },
+  "roof_dark": {
+    "color": "#3c4048"
+  },
+  "glass": {
+    "color": "#7fb6cc"
+  },
+  "warm_glow": {
+    "color": "#ffa83a",
+    "emissive": 2.0
+  },
+  "window_glow": {
+    "color": "#ffd58a",
+    "emissive": 0.8
+  },
+  "skin": {
+    "color": "#e9b896"
+  },
+  "coat_orange": {
+    "color": "#e07a3f"
+  },
+  "cloth_teal": {
+    "color": "#2f6b6b"
+  },
+  "cloth_cream": {
+    "color": "#ece3d0"
+  },
+  "leather": {
+    "color": "#4a3426"
+  },
+  "pine_green": {
+    "color": "#2f6249"
+  },
+  "birch_bark": {
+    "color": "#e9e6df"
+  },
+  "birch_mark": {
+    "color": "#3a3a3d"
+  },
+  "birch_leaf": {
+    "color": "#b9c95a"
+  },
+  "grass": {
+    "color": "#86a95c"
+  },
+  "grass_dark": {
+    "color": "#5f8546"
+  },
+  "mud": {
+    "color": "#6e4c33"
+  },
+  "mud_wet": {
+    "color": "#4b3426"
+  },
+  "mud_frost": {
+    "color": "#a99a8c"
+  },
+  "slush": {
+    "color": "#c3d2dc"
+  },
+  "rotten_ice": {
+    "color": "#a4b0b4"
+  },
+  "rotten_crack": {
+    "color": "#56636b"
+  },
+  "sun_gold": {
+    "color": "#e6b04a"
+  },
+  "leaf_green": {
+    "color": "#6fa94a"
+  },
+  "bud_pink": {
+    "color": "#d98a8a"
+  },
+  "seal_grey": {
+    "color": "#8a939c"
+  },
+  "seal_dark": {
+    "color": "#4f5862"
+  },
+  "seal_belly": {
+    "color": "#d9dee3"
+  }
 }

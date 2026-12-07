@@ -57,13 +57,15 @@ export function refusalText(reason: Refusal, thing = "stove", input: Input = "to
     mud_stuck: `${the} is stuck in soft mud. Freeze the mud by taking its warmth to free it.`,
     mud_soft: "This mud is already soft. It cannot take any more warmth.",
     log_floating: `A floating log is behind the ${thing}. Nothing goes onto a log; freeze the water under it first to move it.`,
+    seal_land: "The seal pup only swims in open water. Melt the tile first by giving it warmth.",
+    seal_freeze: "The seal pup is swimming here. Freezing this water would trap it; push the pup on first.",
     unstable: "That would leave something with nothing to stand on.",
   };
   return texts[reason];
 }
 
 export const REFUSAL_TEXT: Record<Refusal, string> = Object.fromEntries(
-  (["no_tile","sink_player","push_edge","push_blocked","push_thin","push_water","stone_full","stone_empty","not_water","hearth_take","hearth_lit","take_min","give_max","melt_object","rock","gate_closed","push_rock","push_gate","gate_closes","thaw_take","thaw_lit","thaw_sinks","snow_wall","push_snow","rotten_thick","seed_take","seed_blocked","seed_grown","shrub","push_shrub","mud_stuck","mud_soft","log_floating","unstable"] as Refusal[])
+  (["no_tile","sink_player","push_edge","push_blocked","push_thin","push_water","stone_full","stone_empty","not_water","hearth_take","hearth_lit","take_min","give_max","melt_object","rock","gate_closed","push_rock","push_gate","gate_closes","thaw_take","thaw_lit","thaw_sinks","snow_wall","push_snow","rotten_thick","seed_take","seed_blocked","seed_grown","shrub","push_shrub","mud_stuck","mud_soft","log_floating","seal_land","seal_freeze","unstable"] as Refusal[])
     .map((r) => [r, refusalText(r)]),
 ) as Record<Refusal, string>;
 

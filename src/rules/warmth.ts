@@ -73,6 +73,17 @@ export function softMud(level: Level, state: GameState, tile: number): boolean {
   return level.tileKinds[tile] === "mud" && temperature(level, state, tile) >= 0;
 }
 
+/** Every plate has an object on it (and there is at least one plate): a sluice turns to its `alt` direction. */
+export function platesLoaded(level: Level, state: GameState): boolean {
+  return level.plates.length > 0 && level.plates.every((p) => state.objects.some((o) => o.tile === p));
+}
+
+/** Which way the current runs on this tile now: a sluice follows `alt` while every plate is loaded. -1 off the river. */
+export function flowAt(level: Level, state: GameState, tile: number): number {
+  const alt = level.alt[tile] ?? -1;
+  return alt >= 0 && platesLoaded(level, state) ? alt : level.flow[tile]!;
+}
+
 /** Gates are open while there is at least one plate or hearth, every plate has an object on it and every hearth is lit. */
 export function gatesOpen(level: Level, state: GameState): boolean {
   if (level.plates.length + level.hearths.length === 0) return false;
@@ -87,8 +98,10 @@ export function gatesOpen(level: Level, state: GameState): boolean {
  * A snowbank is a wall when thick, slush when thin, meltwater when open. Mud carries everyone, frozen or soft.
  * A seed is ground until it sprouts, then a shrub that blocks.
  * A log is carried by ice like a crate, and floats on open water. (The keeper stands on a floating log: `keeperFooting`.)
+ * A seal pup is the other way round: only open water carries it, never ice, mud or land.
  */
 export function supports(level: Level, state: GameState, tile: number, who: Walker): boolean {
+  if (who === "seal") return openWater(level, state, tile);
   switch (level.tileKinds[tile]) {
     case "land":
     case "plate":

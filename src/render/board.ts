@@ -1,6 +1,6 @@
 import * as THREE from "three";
 import type { GameState, Level } from "../rules/types.ts";
-import { gatesOpen, hearthLit, openWater, snowWall, temperature } from "../rules/warmth.ts";
+import { flowAt, gatesOpen, hearthLit, openWater, snowWall, temperature } from "../rules/warmth.ts";
 import type { AssetName } from "./asset-names.ts";
 import type { Assets } from "./assets.ts";
 
@@ -43,12 +43,16 @@ interface TileView {
   coldOn?: THREE.Object3D;
   /** A frozen river keeps showing its flow: chevrons laid on the ice. */
   riverArrow?: THREE.Object3D;
+  /** A sluice's weir; its chevrons turn when the plates change (`flowAt`). */
+  sluice?: THREE.Object3D;
 }
 
 /** World yaw that turns a model's +x (east) to face hex direction `dir` (0 E, then counter-clockwise). */
 const dirYaw = (dir: number): number => (dir * Math.PI) / 3;
 /** How far a floating log sits down in the water. */
 const LOG_SINK = 0.14;
+/** How far the seal pup sits down in the water: it swims with its back showing. */
+const SEAL_SINK = 0.2;
 
 /** The props shown on cold ground before and after it is given enough warmth. */
 const COLD_PROPS = {
@@ -177,6 +181,10 @@ export class BoardView {
         view.riverArrow = assets.clone("river_arrow");
         view.riverArrow.rotation.y = yaw;
         group.add(view.riverArrow);
+        if (level.alt[i]! >= 0) {
+          view.sluice = assets.clone("sluice");
+          group.add(view.sluice);
+        }
       }
       if (kind === "rock") prop("boulder", 0.8);
       if (kind === "plate") {
@@ -297,6 +305,8 @@ export class BoardView {
       } else if (o.type === "crate") {
         g.add(assets.clone("crate"));
         this.addShadow(g, 0.42);
+      } else if (o.type === "seal") {
+        g.add(assets.clone("seal"));
       } else {
         g.add(assets.clone("sled"));
         const stove = assets.clone("stove");
@@ -364,6 +374,14 @@ export class BoardView {
         tile.riverArrow.visible = look !== "tile_river";
         tile.riverArrow.position.y = this.tops[i]! + 0.004;
       }
+      if (tile.sluice) {
+        // the current follows the plates: turn the chevrons on the water and on the ice, and the weir across them
+        const yaw = dirYaw(flowAt(L, state, i));
+        tile.looks.get("tile_river")!.rotation.y = yaw;
+        tile.riverArrow!.rotation.y = yaw;
+        tile.sluice.rotation.y = yaw + Math.PI / 2;
+        tile.sluice.position.y = this.tops[i]!;
+      }
       if (tile.deepPips) {
         const o = state.offsets[i]!;
         const y = this.tops[i]! + 0.02;
@@ -402,9 +420,10 @@ export class BoardView {
         const afloat = openWater(L, state, o.tile);
         if (afloat) p.y -= LOG_SINK;
         if (o.tile === state.player) keeperLift = p.y - this.tops[o.tile]! + this.assets.top("log");
-        const flow = L.flow[o.tile]!;
+        const flow = flowAt(L, state, o.tile);
         if (flow >= 0) this.logYaw.set(o.id, dirYaw(flow)); // a log on a river lies along the current
       }
+      if (o.type === "seal") p.y -= SEAL_SINK;
       this.targets.units.set(o.id, p);
     }
     this.targets.player.copy(place(state.player));

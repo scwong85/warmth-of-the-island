@@ -17,6 +17,9 @@ export const ASSET_NAMES = [
   "crate",
   "log",
   "river_arrow",
+  "seal",
+  "seal_mother",
+  "sluice",
   "boulder",
   "plate",
   "plate_on",
@@ -38,5 +41,5 @@ export const ASSET_NAMES = [
 export type AssetName = (typeof ASSET_NAMES)[number];
 
 /** Scenery that levels may place (see `scenery` in the level format). */
-export const SCENERY_ASSETS = ["cottage", "pine", "birch"] as const;
+export const SCENERY_ASSETS = ["cottage", "pine", "birch", "seal_mother"] as const;
 export type SceneryAsset = (typeof SCENERY_ASSETS)[number];

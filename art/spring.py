@@ -8,6 +8,8 @@ Tiles:  tile_land_spring (grass with the last snow), tile_snowbank (snow wall), 
 Props:  thaw_stone / thaw_stone_on (the sun stone, cold and lit), seed / shrub (before and after it sprouts).
 Act 2:  tile_river (open river; chevrons point along +X, the game turns the tile to its flow), river_arrow (the
         same chevrons in crack colour, laid on a frozen river so its flow still reads), log (driftwood raft).
+Act 4:  seal (the pup: lies in open water, head to the front), seal_mother (scenery on a rock islet, where the pup
+        swims home), sluice (a wooden weir laid on a river tile; the game turns the chevrons with the current).
 """
 import math
 
@@ -207,6 +209,55 @@ def log():
     return export(b.finish({"top": 2 * r}), "log")
 
 
+def seal_body(b, k, z0):
+    """A seal lying along Y with its head to the front (-Y), scaled by k. Pivot at the base centre."""
+    b.sphere(0.32 * k, (0, 0.05 * k, z0 + 0.24 * k), "seal_grey", segs=(8, 5), scale=(0.95, 1.55, 0.75))
+    b.sphere(0.27 * k, (0, 0.02 * k, z0 + 0.17 * k), "seal_belly", segs=(6, 4), scale=(0.9, 1.5, 0.55))
+    for x, y, s in ((0.12, 0.12, 0.05), (-0.08, 0.34, 0.045)):  # dark spots on the back
+        b.sphere(s * k, (x * k, y * k, z0 + 0.45 * k), "seal_dark", segs=(5, 3), scale=(1, 1, 0.4))
+    hz = z0 + 0.42 * k
+    b.sphere(0.21 * k, (0, -0.42 * k, hz), "seal_grey", segs=(8, 5), scale=(1, 0.95, 0.9))
+    b.sphere(0.09 * k, (0, -0.58 * k, hz - 0.05 * k), "seal_belly", segs=(6, 4), scale=(1.2, 0.8, 0.8))  # muzzle
+    b.sphere(0.03 * k, (0, -0.665 * k, hz - 0.02 * k), "iron", segs=(4, 3))  # nose
+    for x in (-0.09, 0.09):
+        b.sphere(0.045 * k, (x * k, -0.56 * k, hz + 0.06 * k), "iron", segs=(5, 3))  # big dark eyes
+    for x in (-0.3, 0.3):  # fore flippers
+        b.sphere(0.1 * k, (x * k, -0.12 * k, z0 + 0.1 * k), "seal_dark", segs=(5, 3), scale=(1.4, 0.7, 0.35))
+    for x in (-0.09, 0.09):  # hind flippers
+        b.sphere(0.1 * k, (x * k, 0.6 * k, z0 + 0.12 * k), "seal_dark", segs=(5, 3), scale=(0.6, 1.3, 0.3))
+
+
+def seal():
+    """The seal pup: small, round, pale grey with big eyes. It lives in open water; the game sinks it a little."""
+    reset_scene()
+    b = Builder("seal", seed=81)
+    seal_body(b, 0.85, 0.0)
+    return export(b.finish(), "seal")
+
+
+def seal_mother():
+    """The mother seal, as scenery: a bigger, darker seal lying on a slab of ice at the shore."""
+    reset_scene()
+    b = Builder("seal_mother", seed=82)
+    b.loft(ring(0.7), 0.0, ring(0.66), 0.06, "ice_edge", mat_top="ice_thick")
+    seal_body(b, 1.25, 0.06)
+    return export(b.finish(), "seal_mother")
+
+
+def sluice():
+    """A sluice: a low wooden weir with two posts, laid across a river tile (pivot at the water's surface).
+    The game turns the tile's chevrons to show which way the current runs now."""
+    reset_scene()
+    b = Builder("sluice", seed=83)
+    for x in (-0.62, 0.62):
+        b.cone(0.07, 0.06, 0.42, (x, 0.0, 0.21), "wood_dark", segs=6)
+        b.cone(0.075, 0.075, 0.03, (x, 0.0, 0.43), "rope", segs=6)
+    b.box((1.2, 0.08, 0.1), (0, 0.0, 0.3), "wood")  # the gate board, raised
+    b.box((1.2, 0.05, 0.04), (0, 0.0, 0.36), "rope")
+    b.box((0.08, 0.36, 0.06), (0.0, 0.0, 0.34), "wood_dark")  # the handle that turns it
+    return export(b.finish(), "sluice")
+
+
 if __name__ == "__main__":
     river()
     river_arrow()
@@ -221,3 +272,6 @@ if __name__ == "__main__":
     thaw_stone(True)
     seed()
     shrub()
+    seal()
+    seal_mother()
+    sluice()
