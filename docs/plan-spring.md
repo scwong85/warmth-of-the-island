@@ -176,6 +176,52 @@ Par and plan targets are for the shortest solution from `npm run analyze`; two-l
 
 Winter for comparison: finale par 40-50 with at most 3 plans; act peaks 36-39. Spring act peaks are 40-50 and its finale 48-70 with 1 to 3 plans.
 
+Rows 22 to 30 above are the first sketch; the revised plan below replaces them.
+
+## Remaining levels, revised plan (slots 22 to 30, December 2026)
+
+### What acts 2 and 3 taught us
+- Length is not difficulty, and long boards do not fit the budget. Act peaks missed their par (slot 15: 34 for 40-46; slot 21: 41 for 42-48) because every board long enough blew the 2M-node cap, and the twin check (which explores the whole space when the twin is unsolvable) is the first thing to break. So par targets drop and the difficulty comes from interactions: one object with two jobs, irreversible steps (seed, thaw) whose order matters, and warmth that several sinks compete for.
+- Slot 20 (Seeds and Fire) is too loose (about 12,000 shortest plans). It is redone in S4 with the lessons below: a single corridor through the gate, the hearth and the seed fed from one small supply.
+- What made puzzles hard without making them big: a full stone at the start (you must find somewhere to spend before you can freeze), a stopper you have to build (shrub, frozen dam, refrozen bank), and a tile that serves the keeper first and a load later.
+
+### New mechanic 9: sluice (a river switched by a plate)
+- Tile `sluice`: a river tile with two directions, `dir` (plate empty) and `alt` (every plate loaded). It is a river in every other way: offset -1..1, frozen it holds like ice, open it drifts floating loads. One or two per level.
+- Why: drift becomes something you route, not just something you stop. Where a log or the pup ends depends on a load you placed earlier on a plate, and a load lifted off the plate switches it back. Puzzles get a second layer (set the switch, send the raft, reset the switch) on a small board.
+- Rules: `drift` reads the direction from the state (plates loaded or not); `loadLevel` rejects loops in either setting and loads that would drift at the start in either setting. Nothing else changes: the switch is the existing plate rule, so the state key is unchanged and the solver needs no new state.
+- Readability: the arrow on the tile turns with an animation when the plate changes; the drift path preview already planned for rivers shows the current route.
+- Winter twin for the load-bearing test: a river fixed at `dir`.
+- Cost: rules small (direction lookup, load check for both settings), art one tile (river with a wooden gate), refusal none new.
+
+### Seal pup (mechanic 8, as planned, with decisions)
+- Object `seal`: only in open water (temperature 1 or more). Pushed like a load from any tile the keeper stands on, including a floating log. Onto ice or land is refused (`seal_land`); freezing or taking from its tile is refused (`seal_freeze`). On a river or sluice it drifts like a floating log. The keeper never stands on it.
+- A seal's goal ring is on water. The thaw helps it (more open water) and hurts the stove: seal levels are where the thaw's order matters most.
+- Winter twin: seal to log (a log floats too but can also be pushed on ice and stood on), so a seal level whose twin keeps par did not need the pup.
+- Random-play test: a seal is never on a tile below temperature 1, and never on land.
+
+### Level by level (revised)
+
+| Slot | Working name | Mechanics | Stone | The idea to find | Target par | Max plans | Card |
+|---|---|---|---|---|---|---|---|
+| 22 | Seal Pup | seal | 2 | Melt the pup's channel but keep a frozen path beside it to push from: the same warmth cannot do both. | 18-22 | 8 | Intro card |
+| 23 | Against the Stream | seal, river | 2 | The current carries the pup away from its mother; freeze the tile below it as a stop, push it across, then melt the stop to let it ride the last stretch. | 24-28 | 5 | none |
+| 24 | Deep Thaw | deep, thaw, stove, seal | 3 | After the thaw only a deep pond at -2 holds the stove: bank its cold first, take the stove across, then thaw so the pup's bay opens. | 28-34 | 4 | Recap card (deep) |
+| 25 | The Sluice | sluice, log, plate, crate | 2 | Intro. The crate on the plate turns the river; send the log down the other branch as a bridge, then take the crate off and on again to bring the second branch back. | 24-30 | 5 | Intro card |
+| 26 | Mother Seal | seal, log, river, sluice | 3 | Act peak: the log is your raft and the pup's stopper; the sluice decides which bay each of them reaches, and the plate's load is the crate you also need at its ring. | 34-42 | 3 | none |
+| 27 | The Breakup | thaw, log, river, snowbank, rotten, stove | 2 | Finale 1: the stove home over the last thick ice before the thaw runs the river, with the log riding the melt to the far shore. | 36-44 | 3 | none |
+| 28 | Green Shore | seed, mud, seal, sluice | 3 | Finale 2: two stoppers you grow decide where the pup and the log end; mud holds the switch load still while the river runs. | 38-46 | 2 | none |
+| 29 | The Last Floe | deep, thaw, log ride, crate, stove | 3 | Finale 3: bank the stove's cold in the deep pond, thaw, then ride the last floe to bring the crate home. | 40-48 | 2 | none |
+| 30 | Grandmother's Garden | everything, in four small rooms | 3 | Bookend: stove into the cottage before the thaw, then thaw, float the log, bring the pup home, grow the garden hedge. Rooms joined by gates so the solver sees one room's choices at a time. | 44-56 | 1-2 | Story card only |
+| 20 | Seeds and Fire (redo) | seed, mud, hearth, gate | 2 | One supply feeds the hearth, the shrub and the soft spot, through a single gate corridor. | 30-36 | 6 | none |
+
+Targets: at least 3 legal first moves and 1 dead (from slot 26, at least 4 and 2); every new tile load-bearing against its twin; warmth tiles at most 10; at most 3 movable objects (4 only in slot 30, in separate rooms); `analyze` and every twin under 2M nodes. Finale par drops from 48-70 to 36-56; difficulty is held by the plan count (2 or fewer from slot 28) and dead first moves instead.
+
+### How the finale stays inside the budget
+- Rooms: slot 30 is built as four small rooms joined by gates that open in a fixed order (plate, hearth, thaw), so each room is a small puzzle and the solver's frontier stays narrow.
+- Rock corridors and one-tile chokepoints, at most 10 warmth tiles, a stone of two where three would add states without adding ideas.
+- Twins checked first: a design is only kept once every twin finishes under 2M nodes.
+- If a level cannot reach its target within the budget, it ships at the best par found and the miss is listed in docs/levels.md, as in acts 2 and 3.
+
 ## Difficulty targets (tested)
 
 | Target | Winter | Spring |
@@ -200,8 +246,9 @@ Winter for comparison: finale par 40-50 with at most 3 plans; act peaks 36-39. S
 | S1 | Act 1 (slots 1-8): boards from the hill-climb generator plus hand edits, art for the five tiles, spring chapter in src/chapters.ts with new ids `spring1`..`spring30`, intro cards, slot 1 tutorial. | Each level meets its row and the targets table; browser check plays spring 1. |
 | S2 | Log and river: shared keeper tile, `settle`, goals-left heuristic, drift animation, log and river art. Act 2 (9-15). | Drift always ends (test); riding replays through `step`; act 2 meets targets. |
 | S3 | Act 3 (16-21) with seed and mud art. | Targets met; load-bearing tests for seed and mud. |
-| S4 | Seal pup: object, water goals, art. Act 4 (22-26). | Targets met; seal never on ice or land on random play. |
-| S5 | Finale (27-30), the difficulty test over all spring levels, docs/levels.md notes. | Every spring level passes the targets test; playtest of slots 1, 9, 16, 22 and 30 by at least 2 people. |
+| S4 | Seal pup and sluice: rules, refusals (`seal_land`, `seal_freeze`), drift for both, tests (seal never below temperature 1 on random play; sluice loop check in both settings; BFS cross-check on tiny boards), art (seal pup, mother as scenery, sluice tile), intro cards for slots 22 and 25. Slot 20 redone. | Tests pass; slot 20 meets its revised row. No new levels besides slot 20. |
+| S5 | Act 4 (22-26). | Each level meets its revised row or lists its miss; load-bearing tests for seal and sluice; browser check plays slot 22's card. |
+| S6 | Finale (27-30), the difficulty test over all spring levels, docs/levels.md notes. | Every spring level passes the targets test or lists its miss; playtest of slots 1, 9, 16, 22 and 30 by at least 2 people. |
 
 ## How to verify difficulty
 For each level, record in docs/levels.md and check in tests/levels.test.ts:
